@@ -2,6 +2,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+import serve
 import numpy as np
 import pandas as pd
 from pipeline.next_session import examples
@@ -16,6 +18,21 @@ class MarketUpdates(unittest.TestCase):
         c=np.arange(100)*.12+70
         self.frame=pd.DataFrame(dict(day=self.days,symbol="TEST",Open=c-.2,Close=c,
                                      High=c+1,Low=c-1,Volume=1234))
+
+    def test_quote_day_range(self):
+        meta = dict(symbol="DEMO.NS", currency="INR", regularMarketPrice=100, regularMarketTime=1723629600,
+                    regularMarketDayHigh=103, regularMarketDayLow=96)
+        def quote():
+            raw = json.dumps({"chart": {"result": [{"meta": meta}]}})
+            with patch.dict(serve.tickers, {"DEMO": "DEMO.NS"}), patch.dict(serve.cache, {}, clear=True), \
+                    patch("pipeline.exchange.request", return_value=raw):
+                return serve.snapshot("DEMO")
+        result = quote()
+        self.assertEqual((result["low"], result["high"]), (96, 103))
+        meta["regularMarketDayHigh"] = 98
+        self.assertNotIn("high", quote())
+        del meta["regularMarketDayLow"]
+        self.assertEqual(quote()["price"], 100)
 
     def test_session_cutoff(self):
         d=datetime(2026,12,24,15,59,tzinfo=IST)

@@ -88,6 +88,9 @@ def snapshot(key):
             raise ValueError("Invalid quote")
         stamp=datetime.fromtimestamp(meta["regularMarketTime"],IST)
         result=dict(price=price,asOf=stamp.isoformat(),source="Yahoo Finance")
+        low,high=meta.get("regularMarketDayLow"),meta.get("regularMarketDayHigh")
+        if all(isinstance(v,(float,int)) and math.isfinite(v) for v in (low,high)) and 0<low<=price<=high:
+            result.update(low=low,high=high)
     except Exception:
         result={"unavailable":True}
     finally:
@@ -102,6 +105,11 @@ def monitor():
         with (CACHE/"updates.log").open("a",encoding="utf8") as log:
             subprocess.run([PYTHON,"-u","-m","pipeline.refresh"],stdout=log,stderr=log,cwd=ROOT)
         time.sleep(900)
+
+
+class OrbitServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR can allow two processes to serve the same port.
+    allow_reuse_address = os.name != "nt"
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -207,9 +215,9 @@ def main():
     tickers=instruments()
     address=("127.0.0.1",4180)
     try:
-        server=ThreadingHTTPServer(address,partial(Handler,directory=str(DIST)))
+        server=OrbitServer(address,partial(Handler,directory=str(DIST)))
     except OSError:
-        server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=str(DIST)))
+        server=OrbitServer(("127.0.0.1",0),partial(Handler,directory=str(DIST)))
     with server:
         server.current=version()
         threading.Thread(target=monitor,daemon=True).start()
