@@ -31,27 +31,13 @@
 .aspects li::marker{color:var(--accent)}
 .aspects strong{font-weight:700;color:#fff}
 .aspects p{margin-bottom:0}
-.report-jump{width:100%;padding:10px 14px;border-radius:9px;border:1px solid #53efc73d;color:var(--mint);font-weight:650;background:#53efc70a;font-size:13px}
-.report-jump:hover{background:#53efc719}
 .source{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .source a{display:inline-flex;align-items:center;gap:3px;color:#b8cedf}
 .source a:hover{color:var(--mint)}
-.company-grid .results h3{font-size:16px}
-.bar-plot{display:flex;gap:0;overflow-x:auto;padding:14px 0 5px}
-.bar-plot>div{min-width:86px;text-align:center;flex:1;display:flex;flex-direction:column;justify-content:flex-end}
-.bar-plot b{font:500 13px var(--display);padding:0 3px}
-.bar-plot small{font-size:11px}
-.bar-track{position:relative;background:repeating-linear-gradient(to top,#ffffff0c 0 1px,transparent 1px 25%);margin:8px 0;height:116px}
-.bar-track>div{position:absolute;left:26%;width:48%;border-radius:5px 5px 0 0;background:linear-gradient(#4debc4,#1d857e99);transition:height .3s,bottom .3s}
-.bar-track .negative{background:linear-gradient(#a33c5299,#ff7087);border-radius:0 0 5px 5px}
-.bar-track span{position:absolute;left:0;right:0;height:1px;background:#bdcfdf54}
 .company-grid .scroll td,.company-grid .scroll th{font:500 13px var(--display);padding:10px 8px}
 .company-grid .scroll th:first-child{text-align:left}
 .company-grid .scroll td:first-child,.company-grid .scroll th:first-child{position:sticky;left:0;background:#0b1723}
 .company-grid .scroll .highlight,.company-grid .scroll .highlight>:first-child{background:#103132;color:var(--mint)}
-.results tbody tr:hover{background:#ffffff07}
-.results tbody th{color:#d8e2ee}
-.results tbody button{width:100%;justify-content:flex-start;padding:3px 0}
 .period-pages{display:flex;align-items:center;gap:8px}
 .period-pages button{border-radius:6px;background:#193140;padding:5px;color:var(--mint)}
 .report-grid{display:grid;gap:20px}
@@ -67,7 +53,6 @@
  .company-grid .quote-panel{order:0}
  .company-grid .analysis{order:1}
  .company-grid .history-summary{order:2}
- .company-grid .results{order:2}
  .report-grid{gap:0}
 }
 @media(max-width:650px){
@@ -78,7 +63,4 @@
  .company-grid h2{font-size:20px}
  #peers td small{max-width:105px}
  .company-grid .scroll td,.company-grid .scroll th{padding:9px 5px;font-size:12px}
- .company-grid .results tbody button{white-space:normal;text-align:left;max-width:100px}
 }
-@media(max-width:375px){.company-grid .results tbody button{max-width:79px;overflow-wrap:anywhere}.company-grid .results .scroll th,.company-grid .results .scroll td{font-size:11px;padding:9px 2px}.bar-plot>div{min-width:76px}}
-@media(prefers-reduced-motion:reduce){.bar-track>div{transition:none}}

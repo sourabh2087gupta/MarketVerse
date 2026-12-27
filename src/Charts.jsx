@@ -79,7 +79,7 @@ function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
     const chart=createChart(el.current,{autoSize:true,
       layout:{background:{color:"transparent"},textColor:"#a9bbca",fontSize:11},
       grid:{vertLines:{visible:false},horzLines:{color:"#172733"}},
-      timeScale:{borderVisible:false,minBarSpacing:.15,rightOffset:1,
+      timeScale:{borderVisible:false,minBarSpacing:.025,rightOffset:1,
         ...(intraday?{timeVisible:true,secondsVisible:false,tickMarkFormatter:stamp}:{})},
       localization:intraday?{timeFormatter:stamp}:{},
       rightPriceScale:{borderVisible:false},crosshair:{mode:0}})

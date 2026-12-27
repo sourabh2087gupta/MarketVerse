@@ -32,6 +32,8 @@ try{
  await expect(page.getByText("Backtest accuracy")).toHaveCount(0)
  await expect(page.locator("footer")).not.toContainText("Charts by")
  await expect(page.locator(".aspects h3")).toHaveText(["Pros","Cons"])
+ await expect(page.getByRole("button",{name:"Candles",exact:true})).toHaveAttribute("aria-pressed","true")
+ await click("Line")
  await expect(page.getByRole("button",{name:"Line",exact:true})).toHaveAttribute("aria-pressed","true")
  await expect(page.getByRole("img",{name:"Closing price line chart"})).toBeVisible()
  await click("50 SMA")

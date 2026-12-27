@@ -5,6 +5,7 @@ const bar=(d,c)=>[d,c,c+1,c-1,c,100]
 const bars=[bar("2024-01-01",1000),bar("2025-03-21",95),bar("2025-03-24",100),bar("2025-03-27",110),bar("2025-03-28",99)]
 assert.equal(startOfRange("2025-03-28","1W"),"2025-03-21")
 assert.equal(startOfRange("2024-03-31","1M"),"2024-02-29")
+assert.equal(startOfRange("2026-12-24","Max"),"2000-01-01")
 const intraday=comparison([
   {symbol:"A",bars:[[300,80,100,70,95],[600,100,110,99,108],[900,108,120,105,120]]},
   {symbol:"B",bars:[[600,50,51,49,50],[900,50,52,42,45]]}
@@ -13,6 +14,8 @@ assert.equal(intraday.first,600)
 assert.equal(intraday.last,900)
 assert.ok(Math.abs(intraday.series[0].points.at(-1).value-20)<1e-6)
 assert.ok(Math.abs(intraday.series[1].points.at(-1).value+10)<1e-6)
+const long=[bar("2000-01-03",10),bar("2026-01-01",20)]
+assert.equal(comparison([{symbol:"One",bars:long},{symbol:"Two",bars:long}],"Max").first,"2000-01-03")
 const a={symbol:"A",bars}
 const b={symbol:"B",bars:[bar("2025-03-24",50),bar("2025-03-27",40)]}
 const window=comparison([a,b],"1W")

@@ -1,6 +1,7 @@
 const months={"1M":1,"3M":3,"6M":6,"1Y":12,"3Y":36,"5Y":60}
-export const periods=["1D","1W",...Object.keys(months)]
+export const periods=["1D","1W",...Object.keys(months),"Max"]
 export function startOfRange(last,range){
+  if(range==="Max")return "2000-01-01"
   if(range==="1D")return last
   const d=new Date(last+"T00:00:00Z")
   if(range==="1W"||range==="52W")d.setUTCDate(d.getUTCDate()-(range==="1W"?7:364))

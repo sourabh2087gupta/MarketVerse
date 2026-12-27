@@ -102,6 +102,12 @@ if __name__ == "__main__":
         if not args.offline:
             refresh_us()
         publish(("us",))
+        from .history import download
+        from .radar import publish as publish_radar
+        if not args.offline:
+            download()
+        for region in ("india","us"):
+            publish_radar(region)
     if not args.offline:
         from .benchmarks import publish as publish_benchmarks
         publish_benchmarks()

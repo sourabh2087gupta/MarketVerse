@@ -1,7 +1,7 @@
-import {useState} from "react"
-import {CandlestickChart,ChartLine,Columns3} from "lucide-react"
+import {useState,useRef,useEffect} from "react"
+import {CandlestickChart,ChartLine,Columns3,Maximize2,Minimize2} from "lucide-react"
 import {day,fmt,pct} from "./common"
-import {Chart} from "./Charts"
+import {Chart,Ranges} from "./Charts"
 import {priceRange,averages} from "./priceHistory"
 import "./session.css"
 
@@ -17,21 +17,49 @@ function Sessions({bars,unit}){
   </div>
 }
 
-export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",candles=false}){
-  const [line,setLine]=useState(!candles),[selection,toggle]=useState({line:[],candles:averages.map(a=>a.days)})
+export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRange}){
+  const [line,setLine]=useState(false),[selection,toggle]=useState({line:[],candles:averages.map(a=>a.days)})
+  const panel=useRef(null),[full,expand]=useState(false)
+  useEffect(()=>{
+    const sync=()=>expand(document.fullscreenElement===panel.current)
+    const escape=e=>{
+      if(e.key==="Escape"&&full){
+        e.preventDefault()
+        expand(false)
+      }
+    }
+    document.addEventListener("fullscreenchange",sync)
+    document.addEventListener("keydown",escape)
+    return ()=>{
+      document.removeEventListener("fullscreenchange",sync)
+      document.removeEventListener("keydown",escape)
+    }
+  },[full])
+  async function resize(){
+    if(full){
+      expand(false)
+      if(document.fullscreenElement===panel.current)await document.exitFullscreen()
+    }else{
+      expand(true)
+      try{await panel.current.requestFullscreen?.()}catch{/* CSS expansion on phones */}
+    }
+  }
   const mode=line?"line":"candles", average=selection[mode]
   function flip(n){
     toggle({...selection,[mode]:average.includes(n)?average.filter(d=>d!==n):[...average,n]})
   }
-  return <>
-    <Sessions bars={bars} unit={unit}/>
+  return <div ref={panel} className={"price-chart"+(full?" expanded":"")}>
+    {full?<div className="subhead chart-caption"><div><strong>{symbol}</strong> · {unit} <small>{day(bars[0][0])} – {day(bars.at(-1)[0])}</small></div>
+      <Ranges range={range} set={setRange}/></div>:<Sessions bars={bars} unit={unit}/>}
     {bars.length===1&&<p>One session available · Volume {fmt(bars[0][5],0)}. No previous close available.</p>}
     <div className="subhead plot-tools">
       <div className="plot-type">
         <button aria-pressed={!line} onClick={()=>setLine(false)}><CandlestickChart size={15}/>Candles</button>
         <button aria-pressed={line} onClick={()=>setLine(true)}><ChartLine size={15}/>Line</button>
       </div>
-      {compare&&bars.length>1&&<button className="compare-link" onClick={compare}><Columns3 size={15}/>Compare</button>}
+      {setRange&&<button className="chart-expand" onClick={resize} aria-label={full?"Exit full screen":"Full screen"}>
+        {full?<Minimize2 size={16}/>:<Maximize2 size={16}/>}<span>{full?"Exit full screen":"Full screen"}</span></button>}
+      {!full&&compare&&bars.length>1&&<button className="compare-link" onClick={compare}><Columns3 size={15}/>Compare</button>}
     </div>
     {range!=="1D"&&<div className="ma-switches" role="group" aria-label="Daily moving averages">
       {averages.map(({days,color})=>{
@@ -45,7 +73,7 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",candle
       })}
     </div>}
     <Chart {...{bars,range,line,average,symbol,intraday}}/>
-  </>
+  </div>
 }
 
 export function PriceHistory({bars,symbol}){

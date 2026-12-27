@@ -18,9 +18,17 @@ assert.equal(screen(stocks,date,{...model,asOf:"2026-01-01"},"NSE").matches[0].p
 const dual={...sample,isin:"INE123456789"}
 const paired=screen([dual,{...dual,exchange:"BSE",symbol:"BSE:A"}],date,model)
 assert.equal(groupListings(paired.matches).length,1)
-assert.equal(groupListings(paired.matches)[0].length,2)
+assert.equal(groupListings(paired.matches)[0].rows.length,2)
 assert.deepEqual(paired.above,[2,2,2,2])
 assert.equal(groupListings(matches).length,2)
+const multi=[
+  {stock:{symbol:"X"},prob:null},
+  {stock:{symbol:"Y",isin:"Y1"},prob:.41},
+  {stock:{symbol:"BSE:Y",isin:"Y1"},prob:.73},
+  {stock:{symbol:"Z"},prob:.55}]
+assert.deepEqual(groupListings(multi).map(g=>g.current.prob),[.55,.41,null])
+assert.deepEqual(groupListings(multi,{},false).map(g=>g.current.prob),[.41,.55,null])
+assert.deepEqual(groupListings(multi,{Y1:"BSE:Y"}).map(g=>g.current.prob),[.73,.55,null])
 const bars=Array.from({length:215},(_,i)=>[i,0,0,0,i+1])
 for(const {days} of averages){
   assert.equal(movingAverage(bars.slice(0,days-1),days).length,0)

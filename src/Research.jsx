@@ -1,4 +1,4 @@
-import {useStatements,JumpLinks,Analysis,Financials,Peers,sectorPeers} from "./Company"
+import {useStatements,JumpLinks,Analysis,Peers,sectorPeers} from "./Company"
 import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
 import Quote from "./Quote"
@@ -42,7 +42,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
     {status&&<Quote stock={s}/>}
     <p>No matching trades were found in the saved exchange records. Charts and estimates need valid price history.</p>
   </section>
-    {reports&&<div className="share company-grid"><Financials data={reports}/><Analysis stock={s} data={reports}/></div>}</>
+    {reports&&<div className="share company-grid"><Analysis stock={s} data={reports}/></div>}</>
   if(error)return <ErrorBox/>
   if(!data)return <div className="center">Loading prices…</div>
   const recent=data.forecasts.filter(r=>r[4]!=null&&r[0]>=data.bars[0][0]&&r[0]<s.date)
@@ -53,13 +53,13 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
       <div className="stack company-main">
         <section className="quote-panel">
           <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
-          <p>{s.name}{s.exchange?" · Unadjusted exchange prices":""}</p>
-          <JumpLinks financials={reports&&!at} peers={!at&&peers.length>0&&s.move!=null}/>
-          {status&&!at&&<Quote stock={s}/>}
+          <p>{s.name}{s.archiveOnly?" · Historical prices only":s.exchange?" · Exchange prices"+(data.bars[0][0]<"2024-07-09"?" with earlier Yahoo Finance history":""):""}</p>
+          <JumpLinks peers={!at&&peers.length>0&&s.move!=null}/>
+          {status&&!at&&!s.archiveOnly&&<Quote stock={s}/>}
           <div className="subhead price"><div>₹{fmt(final[4])} {bars.length>1&&<em className={tone(change)}>{pct(change)}</em>}</div>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}</div>
-          <small>Close · {day(final[0])}</small>
-          <PriceChart bars={bars} range={range} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
+          <small>Close · {day(final[0])} · History from {day(bars[0][0])}</small>
+          <PriceChart bars={bars} range={range} setRange={setRange} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
         </section>
         <PriceHistory bars={bars} symbol={s.symbol}/>
         <section className="machine"><div className="subhead"><h3><History size={19}/>Time machine</h3>
@@ -87,7 +87,6 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
       </div>
     </div>
     {!at&&<div className="company-grid report-grid">
-      {reports&&<Financials data={reports}/>}
       {peers.length>0&&s.move!=null&&<Peers stock={s} {...{peers,open,pair}}/>}
     </div>}
   </>

@@ -59,6 +59,8 @@ def refresh():
                     from .next_session import publish
                     refresh_us()
                     publish(("us",))
+                    from .radar import publish as publish_radar
+                    publish_radar("us")
                 if min(asof(k) for k in keys)<day.isoformat():
                     raise RuntimeError("New session not ready")
             except Exception as error:

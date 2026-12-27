@@ -1,4 +1,15 @@
 .dashboard .ranges{flex-wrap:wrap}
+.price-chart{min-width:0}
+.price-chart.expanded{position:fixed;inset:0;z-index:80;background:#08131e;padding:clamp(10px,2vw,25px);overflow:auto;display:flex;flex-direction:column;width:100%;height:100dvh}
+.price-chart.expanded .chart{min-height:190px;flex:1 0 0}
+.price-chart.expanded .plot-tools{flex-shrink:0}
+.price-chart.expanded .chart-expand{margin-left:auto}
+.chart-caption{margin-bottom:12px;font:500 17px var(--display)}
+.chart-caption small{margin-left:8px}
+body:has(.price-chart.expanded){overflow:hidden}
+.dashboard dialog.trend-chart:has(.expanded){top:0;max-width:none;width:100vw;height:100dvh;max-height:none;border-radius:0;border:none;padding:0}
+@media(max-width:560px){.chart-expand span{display:none}.plot-tools .chart-expand{padding:9px}}
+@media(max-height:510px){.price-chart.expanded .ma-switches{margin-top:4px}.expanded .chart-caption{margin-bottom:3px}.expanded .readout{margin:5px 0}}
 .session-wrap{margin:14px 0;overflow-x:auto}
 .sessions{width:100%;text-align:right;border-spacing:0;font:500 15px var(--display);font-variant-numeric:tabular-nums}
 .sessions th,.sessions td{padding:7px 6px;border-bottom:1px solid var(--stroke);white-space:nowrap}

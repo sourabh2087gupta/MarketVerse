@@ -22,7 +22,7 @@ export function screen(stocks,date,estimates,venue="",ordered=false,query=""){
 }
 
 // Match by security identifier, never by a similar company name or ticker.
-export function groupListings(matches){
+export function groupListings(matches,selected={},descending=true){
   const groups=new Map()
   for(const row of matches){
     const {isin,symbol}=row.stock
@@ -30,6 +30,13 @@ export function groupListings(matches){
     if(!groups.has(id))groups.set(id,[])
     groups.get(id).push(row)
   }
-  return [...groups.values()].sort(([a],[b])=>
-    (a.stock.ticker||a.stock.symbol).localeCompare(b.stock.ticker||b.stock.symbol))
+  return [...groups.entries()].map(([id,rows])=>{
+    const current=rows.find(r=>r.stock.symbol===selected[id])||rows[0]
+    return {id,rows,current}
+  }).sort(({current:a},{current:b})=>{
+    const validA=Number.isFinite(a.prob),validB=Number.isFinite(b.prob)
+    if(validA!==validB)return validA?-1:1
+    if(validA&&a.prob!==b.prob)return descending?b.prob-a.prob:a.prob-b.prob
+    return (a.stock.ticker||a.stock.symbol).localeCompare(b.stock.ticker||b.stock.symbol)
+  })
 }
