@@ -22,6 +22,7 @@ export default function Quote({stock}){
   return <div className="latestQuote" aria-live="polite">
     {!quote?"Checking latest quote…":quote.unavailable?"Quote unavailable · Showing saved closes":<>
       <span>Latest quote <strong>₹{fmt(quote.price)}</strong> · {when} IST</span>
+      {quote.low!=null&&quote.high!=null&&<span>Day low ₹{fmt(quote.low)} · Day high ₹{fmt(quote.high)}</span>}
       <small>Checks every minute · May be delayed</small>
     </>}
   </div>

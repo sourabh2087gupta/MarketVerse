@@ -27,7 +27,7 @@ export default function Ranking({stocks,open}){
       <section className="rank-summary">
         <div><small>Top 10 closed higher</small><h2>{percent(data.topRate)}</h2><small>{fmt(data.topCount,0)} past estimates</small></div>
         <div><small>All listings · Up rate</small><h2>{percent(data.upRate)}</h2><small>{fmt(data.count,0)} observations</small></div>
-        <div><small>Direction accuracy</small><h2>{percent(data.accuracy)}</h2><small>Majority baseline {percent(data.baseline)}</small></div>
+        <div><small>Eligible listings</small><h2>{fmt(data.rows.length,0)}</h2><small>As of {day(data.asOf)}</small></div>
         <div><small>Historical test · 90 sessions</small><h3>{us?"US sample":"NSE and BSE"}</h3><small>{day(data.start)} – {day(data.end)}</small></div>
       </section>
       <section className="ranks">

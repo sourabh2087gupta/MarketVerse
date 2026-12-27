@@ -107,19 +107,28 @@ export default function Dashboard({data,route,status}){
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
       {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
       {section==="dashboard"&&<div className="markets">{data.world.slice(0,5).map(s=><button key={s.symbol} onClick={()=>navigate("world")}><div><small>{s.name}</small><strong>{fmt(s.price)}</strong><em className={tone(s.move)}>{pct(s.move)}</em></div><Spark stock={s}/></button>)}</div>}
-      {["dashboard","share"].includes(section)&&<Share watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
+      {["dashboard","share"].includes(section)&&<Share compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
       {section==="map"&&<MapView data={data} open={open}/>}
       {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
-      {section==="compare"&&<Compare group={group} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
+      {section==="compare"&&<Compare group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
       {section==="record"&&<Report stock={stock} choose={()=>show("record")}/>}
-      {!sections.some(s=>s[0]===section)&&section!=="share"&&<a href="#dashboard">Return to overview</a>}
+      {section==="credits"&&<section>
+        <h1>Credits</h1>
+        <h4>TradingView Lightweight Charts™</h4>
+        <p>Copyright (с) 2025 TradingView, Inc. <a className="link" href="https://www.tradingview.com/" target="_blank" rel="noreferrer">https://www.tradingview.com/</a></p>
+        <h4>Market data and design</h4>
+        <p>Daily records from NSE, BSE and Yahoo Finance. Land outlines from Natural Earth. Icons by Lucide. Typefaces by Manrope and Space Grotesk contributors.</p>
+        <a href="#dashboard" className="link">Return to overview</a>
+      </section>}
+      {!sections.some(s=>s[0]===section)&&!["share","credits"].includes(section)&&<a href="#dashboard">Return to overview</a>}
     </main>
     <footer>NSE and BSE trade files · Yahoo Finance · {fmt(data.available??data.stocks.length,0)} charts for {fmt(data.requested,0)} exchange listings · {day(data.asOf)}<br/>
       {status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Static snapshot · Run python serve.py for automatic checks"}<br/>
-      The sample uses today’s constituents. Missing delisted shares can make historical results look better (survivorship bias).<br/>
-      Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a> · Personal research only</footer>
-    {modal&&<SearchBox data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:modal==="compare"?[...group.map(s=>s.symbol),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
+      The sample uses today’s constituents. Missing delisted shares can make historical results look better (survivorship bias). · <a href="#credits">Credits</a></footer>
+    {modal&&<SearchBox data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:(typeof modal==="object"||["compare","peer"].includes(modal))?[...(modal==="peer"?[stock.symbol]:group.map(s=>s.symbol)),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
       if(modal==="watchlist"){watch.toggle(s.symbol);show(null)}
+      else if(typeof modal==="object"){setGroup(group.map((item,i)=>i===modal.replace?s:item));show(null)}
+      else if(modal==="peer"){setGroup([stock,s]);show(null);navigate("compare")}
       else if(modal==="compare"){setGroup([...group,s]);show(null)}
       else if(modal==="record"){navigate("record/"+encodeURIComponent(s.symbol));show(null)}
       else open(s)
