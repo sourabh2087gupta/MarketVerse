@@ -5,7 +5,7 @@
 .search,.btn,input{border:1px solid var(--stroke);background:#0d1823}
 .search{margin-left:auto;border-radius:10px;color:var(--muted);padding:11px 14px;width:clamp(250px,30vw,420px);justify-content:start}
 kbd{font:11px var(--display);border:1px solid #ffffff26;padding:1px 6px;border-radius:4px;margin-left:auto}
-.dashboard nav{gap:32px;border-bottom:1px solid var(--stroke);overflow-x:auto;scrollbar-width:none}
+.dashboard nav{gap:clamp(16px,1.8vw,32px);border-bottom:1px solid var(--stroke);overflow-x:auto;scrollbar-width:none}
 .dashboard nav a{gap:9px;white-space:nowrap;padding:14px 0 17px;color:var(--muted);font-weight:650;border-bottom:2px solid transparent}
 .dashboard nav .current,.dashboard nav a:hover{color:var(--mint);border-color:currentColor}
 .dashboard main{padding:27px 0 12px}
@@ -17,7 +17,7 @@ kbd{font:11px var(--display);border:1px solid #ffffff26;padding:1px 6px;border-r
 .dashboard main>p,.dashboard footer{color:#bbcfdf}
 .dashboard .search,.dashboard header .btn{background:#0a1724e6}
 @media(max-width:440px){.dashboard .search{padding:10px 7px;gap:5px}.dashboard header .btn{padding:9px}}
-@media(max-width:350px){.dashboard header .search{font-size:0;gap:0}.dashboard .search svg{width:19px}}
+@media(max-width:389px){.dashboard header .search{font-size:0;gap:0}.dashboard .search svg{width:19px}}
 .markets button{padding:15px 17px;flex:1;min-width:166px;font:500 13px var(--display);justify-content:space-between;text-align:left}
 .markets button:hover{border-color:#53efc766}
 .markets strong{display:block;font-size:19px;margin:5px 0}

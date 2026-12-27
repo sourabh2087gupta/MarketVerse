@@ -37,7 +37,7 @@ try{
   await moving("tidal-flow")
   await snap("overview")
   const handle=await v.elementHandle()
-  for(const route of ["watchlist","next","map","world","compare","record","dashboard"]){
+  for(const route of ["trends","watchlist","next","map","world","compare","record","dashboard"]){
     await p.locator('nav a[href="#'+route+'"]').click()
     await expect(p.getByRole("button",{name:/background video/i})).toHaveCount(0)
     await moving("tidal-flow")
@@ -46,7 +46,7 @@ try{
   }
   await p.setViewportSize({width:390,height:844})
   await snap("phone-dashboard")
-  await click("Orbit home")
+  await click("MarketVerse home")
   await moving("orbit-rise")
   await p.waitForTimeout(1500)
   await snap("phone")

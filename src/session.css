@@ -15,8 +15,13 @@
 .plot-tools button{gap:6px;padding:7px 10px;border-radius:7px;color:#b6c8d7}
 .plot-tools button:hover,.plot-type [aria-pressed=true]{background:#163735;color:var(--mint)}
 .plot-tools .compare-link{margin-left:auto;color:var(--mint)}
-.average:before{content:"";width:14px;height:2px;background:#ffc376}
-.plot-tools .average[aria-pressed=true]{background:#ffc3761c;color:#ffc376}
+.ma-switches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.ma-switches button{display:flex;flex-wrap:wrap;gap:3px 8px;border:1px solid var(--stroke);border-radius:9px;color:#aab9c7;padding:7px 1px;font:500 12px var(--display)}
+.ma-switches button[aria-pressed=true]{border-color:color-mix(in srgb,var(--ma) 48%,transparent);background:color-mix(in srgb,var(--ma) 9%,transparent);color:white}
+.ma-switches span:before{content:"";display:inline-block;background:var(--ma);border-radius:3px;width:12px;height:3px;margin:0 5px 3px 0}
+.ma-switches button[aria-pressed=true] span{color:var(--ma)}
+.ma-switches b{font-weight:500;overflow-wrap:anywhere}
+@media(max-width:520px){.ma-switches{grid-template-columns:1fr 1fr}}
 .share .readout{min-height:17px;margin:12px 0 4px;font:500 12px/1.4 var(--display)}
 .extremes{display:flex;justify-content:space-between;gap:6px;margin:20px 0 12px;font-size:12px;color:var(--muted)}
 .extremes span:nth-child(2){text-align:center}

@@ -7,6 +7,7 @@ import pandas as pd
 from .download import WORLD, roster
 from .data import load, features, market_features
 from .model import evaluate
+from .averages import trend_stats
 
 OUT = Path("public/data")
 
@@ -19,7 +20,8 @@ def write(path, obj):
 
 def summary(frame):
     closes = frame.Close.tail(30)
-    return dict(price=round(float(closes.iloc[-1]), 3),
+    return dict(**trend_stats(frame.Close.tail(200).round(4).tolist()),
+                price=round(float(closes.iloc[-1]), 3),
                 move=round(100*float(closes.iloc[-1]/closes.iloc[-2]-1), 3) if len(closes)>1 else None,
                 date=str(closes.index[-1].date()), spark=closes.round(3).tolist())
 

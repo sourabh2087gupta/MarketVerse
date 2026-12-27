@@ -1,4 +1,4 @@
-"""Company statements for a validated Orbit ticker. Amounts stay in their reported currency."""
+"""Company statements for a validated MarketVerse ticker. Amounts stay in their reported currency."""
 import json
 import math
 import threading

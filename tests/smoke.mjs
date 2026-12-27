@@ -144,7 +144,7 @@ try{
  await page.waitForSelector(".chart canvas")
  await click("Presentation mode");await click("Next");await click("End presentation")
  if(index.requested>50){
-   await click("Orbit home")
+   await click("MarketVerse home")
    await click("Search shares")
    const box=page.getByPlaceholder("Search by name or symbol")
    await expect(page.locator(".match-count")).toContainText((index.requested+extra.requested).toLocaleString("en-IN"))

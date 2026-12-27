@@ -49,7 +49,7 @@ class PhoneHandler(serve.Handler):
         cookies.load(self.headers.get("Cookie",""))
         if "orbit_phone" in cookies and cookies["orbit_phone"].value == token:
             return True
-        self.send_error(403,"Scan the Orbit QR code on your PC")
+        self.send_error(403,"Scan the MarketVerse QR code on your PC")
         return False
 
     def do_GET(self):
@@ -75,15 +75,15 @@ class PairingPage(BaseHTTPRequestHandler):
 
 def pairing_page(link):
     svg=qrcode.make(link,image_factory=qrcode.image.svg.SvgPathImage).to_string().decode()
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Orbit · Connect your phone</title>
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>MarketVerse · Connect your phone</title>
     <style>body{{margin:0;background:#050b12;color:#eff7fa;font:17px/1.5 system-ui;text-align:center;display:grid;place-items:center;min-height:100vh}}
     main{{max-width:680px;padding:24px}}b{{color:#53efc7}}h1{{margin:10px 0}}p{{color:#b8cbd8}}
     svg{{width:min(340px, 70vw);height:auto;display:block;margin:24px auto;background:white;border-radius:12px}}
     code{{display:block;background:#12212d;border-radius:8px;padding:12px;word-break:break-all;user-select:all}}</style>
-    <main><b>ORBIT &nbsp; / &nbsp; PHONE ACCESS</b><h1>Scan with your phone camera</h1>
+    <main><b>MARKETVERSE &nbsp; / &nbsp; PHONE ACCESS</b><h1>Scan with your phone camera</h1>
     <p>Use the same trusted Wi-Fi on both devices. Keep the PC awake.</p>{svg}
     <details><summary>Show the private phone link</summary><code>{link}</code></details>
-    <p>Anyone on the network with this link can open Orbit.<br>Close the phone launcher window to stop sharing.</p></main></html>""".encode()
+    <p>Anyone on the network with this link can open MarketVerse.<br>Close the phone launcher window to stop sharing.</p></main></html>""".encode()
 
 
 def phone_server(host):
@@ -96,7 +96,7 @@ def phone_server(host):
 
 def main():
     if not (serve.DIST/"index.html").exists():
-        raise SystemExit("Orbit needs a production build first.")
+        raise SystemExit("MarketVerse needs a production build first.")
     os.chdir(serve.ROOT)
     serve.prepare_media()
     serve.tickers=serve.instruments()

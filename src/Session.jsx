@@ -2,7 +2,7 @@ import {useState} from "react"
 import {CandlestickChart,ChartLine,Columns3} from "lucide-react"
 import {day,fmt,pct} from "./common"
 import {Chart} from "./Charts"
-import {priceRange} from "./priceHistory"
+import {priceRange,averages} from "./priceHistory"
 import "./session.css"
 
 function Sessions({bars,unit}){
@@ -17,8 +17,12 @@ function Sessions({bars,unit}){
   </div>
 }
 
-export function PriceChart({bars,range,compare,symbol,intraday,unit="₹"}){
-  const [line,setLine]=useState(true),[average,toggle]=useState(false)
+export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",candles=false}){
+  const [line,setLine]=useState(!candles),[selection,toggle]=useState({line:[],candles:averages.map(a=>a.days)})
+  const mode=line?"line":"candles", average=selection[mode]
+  function flip(n){
+    toggle({...selection,[mode]:average.includes(n)?average.filter(d=>d!==n):[...average,n]})
+  }
   return <>
     <Sessions bars={bars} unit={unit}/>
     {bars.length===1&&<p>One session available · Volume {fmt(bars[0][5],0)}. No previous close available.</p>}
@@ -27,9 +31,19 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹"}){
         <button aria-pressed={!line} onClick={()=>setLine(false)}><CandlestickChart size={15}/>Candles</button>
         <button aria-pressed={line} onClick={()=>setLine(true)}><ChartLine size={15}/>Line</button>
       </div>
-      {range!=="1D"&&bars.length>=50&&<button className="average" aria-pressed={average} title="Simple average of the last 50 closing prices" onClick={()=>toggle(!average)}>50 SMA</button>}
       {compare&&bars.length>1&&<button className="compare-link" onClick={compare}><Columns3 size={15}/>Compare</button>}
     </div>
+    {range!=="1D"&&<div className="ma-switches" role="group" aria-label="Daily moving averages">
+      {averages.map(({days,color})=>{
+        const enabled=bars.length>=days
+        const value=enabled?bars.slice(-days).reduce((total,r)=>total+r[4],0)/days:null
+        return <button key={days} disabled={!enabled} aria-label={days+" SMA"} style={{"--ma":color}}
+          title={enabled?"Simple average of "+days+" recorded closes":"Needs "+days+" closing prices"}
+          aria-pressed={enabled&&average.includes(days)} onClick={()=>flip(days)}>
+          <span>{days} SMA</span><b>{enabled?fmt(value):"—"}</b>
+        </button>
+      })}
+    </div>}
     <Chart {...{bars,range,line,average,symbol,intraday}}/>
   </>
 }

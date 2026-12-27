@@ -25,7 +25,7 @@ jobs:
       - name: Save the generated market snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-data
+          name: marketverse-data
           path: public/data/
           retention-days: 1
           if-no-files-found: error

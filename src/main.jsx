@@ -41,7 +41,7 @@ function App(){
     window.addEventListener("hashchange",change)
     return ()=>window.removeEventListener("hashchange",change)
   },[])
-  const loading=<div className="center">Loading Orbit…</div>
+  const loading=<div className="center">Loading MarketVerse…</div>
   if(error)return <ErrorBox/>
   if(!data)return loading
   return <Backdrop dashboard={Boolean(route)}>

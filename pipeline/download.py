@@ -79,6 +79,12 @@ def roster(all_nse=False, offline=False):
     return stocks
 
 
+def nse_isins():
+    with (CACHE/"nse.csv").open(encoding="utf-8-sig") as f:
+        return {r[0].strip(): r[6].strip() for r in csv.reader(f)
+                if len(r)>6 and len(r[6].strip())==12}
+
+
 def raw_path(symbol):
     return CACHE / (quote(symbol, safe="") + ".json")
 

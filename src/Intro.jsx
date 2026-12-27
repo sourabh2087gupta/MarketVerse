@@ -64,7 +64,7 @@ export default function Intro({data,enter}){
     </header>
     <div className="copy intro-ui">
       <div className="eyebrow"><span className="line"/>{global?"Global markets":"Indian markets"}</div>
-      <h1>Market<br/><span>Universe</span></h1>
+      <h1>Market<br/><span>Verse</span></h1>
       <p>{global?"See how markets around the world moved, from Tokyo to New York.":"Explore the Nifty 50 in 3D. Each candle is a stock. Its height shows the day’s move."}</p>
       <button className="primary" onClick={()=>go()}>Enter Dashboard <ArrowRight size={21}/></button>
     </div>

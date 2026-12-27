@@ -29,7 +29,7 @@ export function useData(file){
   return state.file===file?state:{}
 }
 export function Logo({onClick}){
-  return <button className="brand" onClick={onClick} aria-label="Orbit home"><img width="38" height="38" src="./orbit.svg"/>Orbit</button>
+  return <button className="brand" onClick={onClick} aria-label="MarketVerse home"><img width="38" height="38" src="./marketverse.svg" alt=""/>MarketVerse</button>
 }
 export function Spark({stock:s}){
   const a=s.spark, min=Math.min(...a),range=Math.max(...a)-min||1

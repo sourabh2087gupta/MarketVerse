@@ -1,14 +1,15 @@
 import {useEffect,useState,lazy,Suspense,useRef} from "react"
-import {Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,History,Columns3,CornerDownLeft} from "lucide-react"
+import {Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,History,Columns3,CornerDownLeft} from "lucide-react"
 import {Logo,day,fmt,pct,tone} from "./common"
 import {Indices,MarketDetail} from "./Indices"
 import {Share,Compare,Report} from "./Research"
 import "./dashboard.css"
 import Watchlist,{useWatchlist,Breadth} from "./Watchlist"
+import TrendRadar from "./TrendRadar"
 import Ranking from "./Ranking"
 import {matches} from "./search"
 const World=lazy(()=>import("./World"))
-const sections=[["dashboard","Overview",LayoutGrid],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3],["record","Track record",History]]
+const sections=[["dashboard","Overview",LayoutGrid],["trends","Trend Radar",Radar],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3],["record","Track record",History]]
 function Sizes({stocks,value,change,venue,setVenue}){
   return <div className="segments"><div className="sizes venues">{["","NSE","BSE"].map(v=><button key={v} className={venue===v?"active":""} onClick={()=>{setVenue(v);change("")}}>{v||"Both exchanges"}</button>)}</div>
     <SizeOptions {...{stocks,value,change}}/></div>
@@ -107,13 +108,14 @@ export default function Dashboard({data,route,status}){
   },[modal,tour])
   return <div className="dashboard">
     <header><Logo onClick={()=>{guide(-1);navigate("")}}/>
-      <button className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
+      <button aria-label="Search shares" className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
       <button className="btn" onClick={()=>guide(0)} aria-label="Presentation mode"><Presentation size={17}/><span>Present</span></button>
     </header>
     <nav>{sections.map(([path,text,Icon])=><a className={(["share","index"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
     <main key={route}>
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
+      {section==="trends"&&<TrendRadar data={data} open={open} intraday={status?.intraday}/>}
       {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
       {section==="dashboard"&&<Indices markets={data.markets} open={open}/>}
       {section==="index"&&(market?<MarketDetail market={market} intraday={status?.intraday} compare={()=>show("peer")}/>:<p>Index unavailable. <a className="link" href="#dashboard">Back to overview</a></p>)}

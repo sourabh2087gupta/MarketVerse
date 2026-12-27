@@ -9,6 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 from .data import candles
+from .averages import trend_stats
 from .download import CACHE, raw_path
 from .global_stocks import US
 from .batches import PARTS
@@ -92,17 +93,30 @@ def india():
     return ranking(data,days)
 
 
-def international():
+def us_history(key, frame):
+    from .__main__ import write
+    file = OUT / f"US-{key}.json"
+    bars = [[str(d.date()), round(o,4), round(h,4), round(l,4), round(c,4), int(v)]
+            for d,o,h,l,c,v in frame.itertuples()]
+    write(file, {"bars":bars})
+    if Path("dist/data").is_dir():
+        shutil.copy2(file,"dist/data")
+    return file.name
+
+
+def international(histories):
     frames,info={},{}
     for key in US:
         if not raw_path(key).exists():
             continue
         a=json.loads(raw_path(key).read_bytes())["chart"]["result"][0]
-        df=candles(key,True).tail(N)
+        df=candles(key,True).tail(1260)
         if df.empty:
             continue
-        frames[key]=df[["Close","Volume"]]
-        info[key]=dict(name=a["meta"].get("longName",key),price=round(float(df.Close.iloc[-1]),2),
+        histories[key]=df
+        frames[key]=df[["Close","Volume"]].tail(N)
+        info[key]=dict(date=str(df.index[-1].date()),**trend_stats(df.Close.tail(200).round(4).tolist()),
+            name=a["meta"].get("longName",key),price=round(float(df.Close.iloc[-1]),2),
             move=round(float(df.Close.pct_change().iloc[-1])*100,3),spark=df.Close.tail(30).round(2).tolist())
     if len(frames)<40:
         raise ValueError("US research sample too small")
@@ -116,9 +130,12 @@ def publish(regions=("india","us")):
     from .__main__ import write
     for region in regions:
         path=OUT/f"next-{region}.json"
-        result=india() if region=="india" else international()
+        histories={}
+        result=india() if region=="india" else international(histories)
         if path.exists() and json.loads(path.read_bytes())["asOf"]>result["asOf"]:
             raise ValueError("Existing ranking is newer")
+        for key, frame in histories.items():
+            result["companies"][key]["chartFile"]=us_history(key,frame)
         write(path,result)
         archive=CACHE/"daily-estimates"/region
         archive.mkdir(parents=True,exist_ok=True)

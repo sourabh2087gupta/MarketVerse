@@ -1,4 +1,4 @@
-"""Independent index catalogue and on-demand intraday prices for Orbit."""
+"""Independent index catalogue and on-demand intraday prices for MarketVerse."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from functools import lru_cache

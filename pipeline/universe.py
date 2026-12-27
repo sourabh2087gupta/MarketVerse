@@ -9,7 +9,7 @@ import pandas as pd
 from threadpoolctl import threadpool_limits
 from .batches import PARTS, STRIDE, prepare, series_codes
 from .data import candles
-from .download import WORLD, group_lookup, roster, CACHE
+from .download import WORLD, group_lookup, roster, CACHE, nse_isins
 from .model import fit_models, scores, MODELS, folds
 
 
@@ -81,11 +81,12 @@ def build(stocks, offline=False, prepared=False):
     target = dict(zip(days.strftime("%Y-%m-%d"), days[5:].strftime("%Y-%m-%d")))
     models,windows = train_windows(parts,columns,days)
     codes = series_codes()
+    identifiers = nse_isins()
     groups = group_lookup(offline)
     items = {}
     for s,(name,sector) in stocks.items():
         cap, sector = groups.get(s, ("Other NSE",sector))
-        items[s] = dict(symbol=s,name=name,sector=sector,cap=cap,series=codes.get(s,"EQ"),file=None)
+        items[s] = dict(symbol=s,isin=identifiers.get(s),name=name,sector=sector,cap=cap,series=codes.get(s,"EQ"),file=None)
     totals = []
     stage = CACHE/"staged"
     stage.mkdir(exist_ok=True)

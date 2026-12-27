@@ -1,4 +1,4 @@
-"""Orbit's loopback-only app server. No public write endpoints or arbitrary proxying."""
+"""MarketVerse's loopback-only app server. No public write endpoints or arbitrary proxying."""
 import json
 import math
 import os
@@ -107,7 +107,7 @@ def monitor():
         time.sleep(900)
 
 
-class OrbitServer(ThreadingHTTPServer):
+class MarketVerseServer(ThreadingHTTPServer):
     # Windows SO_REUSEADDR can allow two processes to serve the same port.
     allow_reuse_address = os.name != "nt"
 
@@ -225,16 +225,16 @@ def main():
         raise SystemExit("Run pnpm build first.")
     prepare_media()
     tickers=instruments()
-    address=("127.0.0.1",int(os.getenv("ORBIT_PORT","4180")))
+    address=("127.0.0.1",int(os.getenv("MARKETVERSE_PORT",os.getenv("ORBIT_PORT","4180"))))
     try:
-        server=OrbitServer(address,partial(Handler,directory=str(DIST)))
+        server=MarketVerseServer(address,partial(Handler,directory=str(DIST)))
     except OSError:
-        server=OrbitServer(("127.0.0.1",0),partial(Handler,directory=str(DIST)))
+        server=MarketVerseServer(("127.0.0.1",0),partial(Handler,directory=str(DIST)))
     with server:
         server.current=version()
         threading.Thread(target=monitor,daemon=True).start()
         url=f"http://127.0.0.1:{server.server_port}/"
-        print("Orbit is running at",url,"- press Ctrl+C to stop.",flush=True)
+        print("MarketVerse is running at",url,"- press Ctrl+C to stop.",flush=True)
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
         server.serve_forever()
@@ -244,4 +244,4 @@ if __name__=="__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\nOrbit stopped.")
+        print("\nMarketVerse stopped.")

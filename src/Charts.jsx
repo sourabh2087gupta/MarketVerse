@@ -1,7 +1,7 @@
 import {createChart,CandlestickSeries,HistogramSeries,LineSeries} from "lightweight-charts"
 import {useEffect,useMemo,useRef,useState} from "react"
 import {fmt,pct,day} from "./common"
-import {periods,comparison,startOfRange,movingAverage} from "./priceHistory"
+import {periods,comparison,startOfRange,movingAverage,averages} from "./priceHistory"
 
 export const colors=["#50ecc8","#879fff","#ffab65","#f47cba","#d9ea78"]
 export function Ranges({range,set}){
@@ -63,7 +63,7 @@ function DayChart({bars,comp,line,symbols,intraday}){
   </>
 }
 
-function Plot({bars,range,comp,line=true,average=false,zone,endpoints=false}){
+function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
   const intraday=range==="1D"
   const stamp=useMemo(()=>{
     if(endpoints)return t=>t===1?(comp||line?"Open":"Session"):"Close"
@@ -107,18 +107,22 @@ function Plot({bars,range,comp,line=true,average=false,zone,endpoints=false}){
       volume.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}})
       price.setData(bars.map(([time,open,high,low,close])=>line?{time,value:close}:{time,open,high,low,close}))
       volume.setData(bars.filter(r=>r[5]!=null).map(([time,o,,,c,v])=>({time,value:v,color:(c>=o?up:down)+"66"})))
-      let avg
-      if(average&&bars.length>=50){
-        avg=chart.addSeries(LineSeries,{color:"#ffc376",lineWidth:2,priceLineVisible:false,lastValueVisible:false})
-        avg.setData(movingAverage(bars,50))
-      }
+      const overlays=averages.filter(a=>average?.includes(a.days)&&bars.length>=a.days).map(({days,color})=>{
+        const series=chart.addSeries(LineSeries,{color,lineWidth:days===200?3:2,priceLineVisible:false,
+          pointMarkersVisible:bars.length===days,crosshairMarkerRadius:3})
+        series.setData(movingAverage(bars,days))
+        return {series,days}
+      })
       const byTime=new Map(bars.map(row=>[row[0],row]))
       chart.subscribeCrosshairMove(e=>{
         const row=byTime.get(e.time)
         if(!row){set("");return}
         const [date,o,h,l,c,v]=row
-        const ma=avg&&e.seriesData.get(avg)
-        set(stamp(date)+(endpoints&&line?" "+fmt(c):"   O "+fmt(o)+"   H "+fmt(h)+"   L "+fmt(l)+"   C "+fmt(c))+(hasVolume&&v!=null?"   Vol "+fmt(v,0):"")+(ma?"   SMA "+fmt(ma.value):""))
+        const ma=overlays.map(({series,days})=>{
+          const point=e.seriesData.get(series)
+          return point?"   "+days+" SMA "+fmt(point.value):""
+        }).join("")
+        set(stamp(date)+(endpoints&&line?" "+fmt(c):"   O "+fmt(o)+"   H "+fmt(h)+"   L "+fmt(l)+"   C "+fmt(c))+(hasVolume&&v!=null?"   Vol "+fmt(v,0):"")+ma)
       })
       const first=bars.findIndex(row=>row[0]>=start)
       const previous=view.current

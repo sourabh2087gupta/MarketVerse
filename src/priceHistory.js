@@ -30,6 +30,13 @@ export function comparison(group,range){
   return {first,last,series}
 }
 
+export const averages=[
+  {days:10,color:"#c579ff"},
+  {days:20,color:"#ffda54"},
+  {days:50,color:"#65d76e"},
+  {days:200,color:"#ff405b"}
+]
+
 export function movingAverage(bars,n){
   let total=0
   const points=[]
