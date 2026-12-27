@@ -1,3 +1,4 @@
+import {useStatements,JumpLinks,Analysis,Financials,Peers,sectorPeers} from "./Company"
 import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
 import Quote from "./Quote"
@@ -20,12 +21,14 @@ function Meter({row}){
     <Disclaimer/>
   </section>
 }
-export function Share({stock:s,choose,status,watch,compare}){
+export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
   const heading=<div className="symbol-group"><button onClick={choose} className="symbol">{s.symbol}<ChevronDown size={20}/></button><Pin symbol={s.symbol} watch={watch}/></div>
   const {data,error}=useData(s.file)
   const {data:next}=useData("next-india.json")
   const position=next?.rows.findIndex(r=>r[0]===s.symbol)??-1
   const [range,setRange]=useState("6M"), [at,pick]=useState(""),[step,setStep]=useState(0)
+  const reports=useStatements(s.symbol,status?.statements)
+  const peers=useMemo(()=>sectorPeers(stocks,s),[stocks,s])
   const row=at?data?.forecasts.find(r=>r[0]===at):data?.forecasts.findLast(r=>r[0]===s.date)
   const session=data?.bars.findIndex(r=>r[0]===at)
   const bars=useMemo(()=>at?data.bars.slice(0,session+1+step):data?.bars,[data,at,session,step])
@@ -34,22 +37,24 @@ export function Share({stock:s,choose,status,watch,compare}){
     const timer=setTimeout(()=>setStep(step+1),440)
     return ()=>clearTimeout(timer)
   },[step])
-  if(!s.file)return <section>{heading}
+  if(!s.file)return <><section>{heading}
     <p>{s.name} · BSE {s.code} · {s.isin}</p>
     {status&&<Quote stock={s}/>}
     <p>No matching trades were found in the saved exchange records. Charts and estimates need valid price history.</p>
   </section>
+    {reports&&<div className="share company-grid"><Financials data={reports}/><Analysis stock={s} data={reports}/></div>}</>
   if(error)return <ErrorBox/>
   if(!data)return <div className="center">Loading prices…</div>
   const recent=data.forecasts.filter(r=>r[4]!=null&&r[0]>=data.bars[0][0]&&r[0]<s.date)
   const final=bars.at(-1), change=bars.length>1?100*(final[4]/bars.at(-2)[4]-1):0
   const select=d=>{pick(d);setStep(0)}
   return <>
-    <div className="share">
-      <div className="stack">
-        <section>
+    <div className="share company-grid">
+      <div className="stack company-main">
+        <section className="quote-panel">
           <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
           <p>{s.name}{s.exchange?" · Unadjusted exchange prices":""}</p>
+          <JumpLinks financials={reports&&!at} peers={!at&&peers.length>0&&s.move!=null}/>
           {status&&!at&&<Quote stock={s}/>}
           <div className="subhead price"><div>₹{fmt(final[4])} {bars.length>1&&<em className={tone(change)}>{pct(change)}</em>}</div>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}</div>
@@ -71,7 +76,8 @@ export function Share({stock:s,choose,status,watch,compare}){
             </div><small>Non-trading dates use the previous available session.</small></>:<p>No completed replays yet.</p>}
         </section>
       </div>
-      <div className="stack">
+      <div className="stack company-side">
+        <Analysis stock={s} bars={bars} data={reports} replay={!!at}/>
         {data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>}
         {!at&&position>=0&&next.asOf===s.date&&<section>
           <h3>Next session</h3><p>{percent(next.rows[position][1])} chance of a higher close · Rank {fmt(position+1,0)} of {fmt(next.rows.length,0)} Indian listings</p>
@@ -80,6 +86,10 @@ export function Share({stock:s,choose,status,watch,compare}){
         </section>}
       </div>
     </div>
+    {!at&&<div className="company-grid report-grid">
+      {reports&&<Financials data={reports}/>}
+      {peers.length>0&&s.move!=null&&<Peers stock={s} {...{peers,open,pair}}/>}
+    </div>}
   </>
 }
 export function Compare({group,add,remove,replace}){

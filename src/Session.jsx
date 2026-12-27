@@ -1,8 +1,8 @@
 import {useState} from "react"
-import {CandlestickChart,ChartLine,Columns3,TrendingUp,TrendingDown} from "lucide-react"
+import {CandlestickChart,ChartLine,Columns3} from "lucide-react"
 import {day,fmt,pct} from "./common"
 import {Chart} from "./Charts"
-import {priceRange,observations} from "./priceHistory"
+import {priceRange} from "./priceHistory"
 import "./session.css"
 
 function Sessions({bars}){
@@ -37,8 +37,7 @@ export function PriceChart({bars,range,compare}){
 export function PriceHistory({bars,symbol}){
   const {low,high,first,short,position}=priceRange(bars)
   const last=bars.at(-1)
-  const {pros,cons,n,first:since}=observations(bars)
-  return <section className="history-summary">
+  return <section id="history" tabIndex={-1} className="history-summary">
     <div className="subhead"><h3>{short?"Available range":"52-week range"}</h3>
       <small>{day(first)} – {day(last[0])}</small></div>
     <div className="extremes">
@@ -47,13 +46,6 @@ export function PriceHistory({bars,symbol}){
       <span>High <strong>₹{fmt(high[2])}</strong><small>{day(high[0])}</small></span>
     </div>
     <div className="extent"><span style={{left:position+"%"}}/></div>
-    <div className="aspects">{[[pros,"Pros",TrendingUp],[cons,"Cons",TrendingDown]].map(([rows,title,Icon])=>
-      <div key={title}><h3><Icon size={18}/>{title}</h3>
-        {rows.length?rows.map(({label,date,value})=><div className="observation" key={label}>
-          <span>{label}{date&&<small>{day(date)}</small>}</span><b>{pct(value)}</b></div>):
-          <p>{!n?"Needs a previous close.":"No "+(title==="Pros"?"positive":"negative")+" changes in these checks."}</p>}
-      </div>)}</div>
-    <small>Based on recorded prices from {day(since)} to {day(last[0])}{bars.length>=50?", plus the 50-session average":""}. These checks don’t assess company finances.</small>
     <div><a className="link" href={"#record/"+encodeURIComponent(symbol)}>View track record →</a></div>
   </section>
 }

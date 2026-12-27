@@ -185,13 +185,17 @@ class Handler(SimpleHTTPRequestHandler):
                 details=json.loads(state.read_bytes())
             except (OSError,ValueError):
                 details={}
-            data=dict(version=current,updating=(CACHE/"update.lock").exists(),**details)
-        elif url.path=="/api/quote":
+            data=dict(version=current,statements=True,updating=(CACHE/"update.lock").exists(),**details)
+        elif url.path in ("/api/quote", "/api/statements"):
             key=parse_qs(url.query).get("symbol",[""])[0]
             if key not in tickers:
                 self.send_error(404)
                 return
-            data=snapshot(key)
+            if url.path=="/api/statements":
+                from pipeline.statements import statements
+                data=statements(tickers[key])
+            else:
+                data=snapshot(key)
         else:
             return super().do_GET()
         body=json.dumps(data,allow_nan=False).encode()
@@ -213,7 +217,7 @@ def main():
         raise SystemExit("Run pnpm build first.")
     prepare_media()
     tickers=instruments()
-    address=("127.0.0.1",4180)
+    address=("127.0.0.1",int(os.getenv("ORBIT_PORT","4180")))
     try:
         server=OrbitServer(address,partial(Handler,directory=str(DIST)))
     except OSError:

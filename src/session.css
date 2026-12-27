@@ -24,13 +24,6 @@
 .extremes strong{font:600 18px var(--display);color:#f1f7fb;display:block}
 .extent{height:6px;border-radius:5px;margin:0 6px 26px;position:relative;background:linear-gradient(90deg,#ff687f,#607fa0 48%,#53efc7)}
 .extent span{position:absolute;top:50%;width:13px;height:13px;transform:translate(-50%,-50%);border-radius:50%;background:white;border:2px solid #0d1923;box-shadow:0 0 0 2px #fff6}
-.aspects{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
-.aspects>div{padding:16px;border:1px solid #5cedc82e;background:linear-gradient(135deg,#42eeb310,#42eeb303);border-radius:13px;--accent:var(--mint)}
-.aspects>div+div{border-color:#ff62782b;background:linear-gradient(135deg,#ff627810,#ff627803);--accent:var(--red)}
-.aspects h3,.observation b{color:var(--accent)}
-.observation{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;margin-top:12px}
-.observation small{display:block}
-.observation b{font:600 15px var(--display);white-space:nowrap}
 .history-summary .link{display:inline-block;margin-top:12px;font-size:13px}
 .compare-summary{margin-top:10px;border-block:1px solid var(--stroke);padding:12px 0}
 .compare-summary>div{display:flex;gap:10px 24px;flex-wrap:wrap;margin-top:6px;font:500 15px var(--display)}
@@ -47,7 +40,6 @@
  .plot-tools .compare-link svg{display:none}
  .share .readout{font-size:11px;min-height:32px}
  .dashboard .ranges button{padding:8px 7px}
- .aspects{grid-template-columns:1fr}
  .extremes strong{font-size:15px}
  .extremes small{font-size:10px}
 }

@@ -107,7 +107,7 @@ export default function Dashboard({data,route,status}){
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
       {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
       {section==="dashboard"&&<div className="markets">{data.world.slice(0,5).map(s=><button key={s.symbol} onClick={()=>navigate("world")}><div><small>{s.name}</small><strong>{fmt(s.price)}</strong><em className={tone(s.move)}>{pct(s.move)}</em></div><Spark stock={s}/></button>)}</div>}
-      {["dashboard","share"].includes(section)&&<Share compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
+      {["dashboard","share"].includes(section)&&<Share stocks={data.stocks} open={open} pair={s=>{setGroup([stock,s]);navigate("compare")}} compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
       {section==="map"&&<MapView data={data} open={open}/>}
       {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
       {section==="compare"&&<Compare group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}

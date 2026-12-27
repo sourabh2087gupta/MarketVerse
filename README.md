@@ -23,8 +23,11 @@ In the VS Code PowerShell terminal run `python serve.py` or double-click **Start
 - The two silent backgrounds play automatically. The dashboard keeps its video running across page changes. Device reduced-motion preferences stop ambient motion.
 - Star a listing on its chart or open **Watchlist** and choose **Add listing**. The list is saved in this browser for this site address. **Market movers** shows the largest changes from each listing’s previous close. Filter by exchange and SME status. The breadth bar counts all matching listings with comparable closes on the displayed date, including both listings of a dual-listed company.
 - Choose **Search shares** or press **Ctrl K**. Search by symbol or name, including forms like `IRFC.NS`, `NSE:IDEA` `Suzlon Energy`, `BSE:RELIANCE`, `500325` and `DASRA-SM.NS`. Use the exchange and SME filters together. Use the range buttons, mouse wheel and drag gestures on the chart.
+- **Analysis → Company** compares annual statements from Yahoo Finance in plain language. Profit, operating revenue, margins, operating cash flow and total debt use matching fiscal year ends. A multi-year trend requires consecutive reports. The Financial Services sector skips the debt and operating cash flow checks. These automated observations describe historical figures and can miss one-off events. **Price** shows a separate summary and is the fallback when comparable annual reports are unavailable.
+- **Financials** switches between annual and quarterly figures. Select a metric to redraw the chart. Use the date arrows on narrow screens. Rupee reports show crore and US dollar reports show millions. No exchange rate conversion is applied. **Peers** compares up to 12 listings with the same sector, exchange and closing date, prioritizing the same size category.
+- The current Python server retrieves statements on demand, caches successful responses under `.cache/statements` for the day in India and marks older results if the feed fails. Static hosting and replays use price history alone. After updating the server code, restart `python serve.py` to enable these views. The optional `ORBIT_PORT` environment variable sets a preferred loopback port.
 - On a share page, **Latest** and **Previous** show the last two recorded trading sessions. The quote above them can be newer and displays its own day high and low when available. Switch between **Candles** and **Line**, hover for prices and volume, and toggle **50 SMA** for the simple average of 50 recorded closes.
-- The 52-week bar locates the displayed close between the lowest low and highest high in the trailing 364 calendar days. Short histories show the available range. **Pros** and **Cons** summarize measured price changes over up to 20 close-to-close intervals and the gap from the 50-session average. They use only the prices revealed in a replay.
+- The 52-week bar locates the displayed close between the lowest low and highest high in the trailing 364 calendar days. Short histories show the available range. Under **Price**, the pros and cons summarize price changes over up to 20 close-to-close intervals and the gap from the 50-session average. They use only the prices revealed in a replay.
 - Use **Compare** beside the chart to select a second listing. **1W** spans seven calendar days back from the newest selected close. Returns use the first and last shared dates in the selected period. Fewer than two shared dates produces a message instead of a misleading comparison.
 - In **Time machine**, choose an earlier date. The chart ends on the selected session. **Play** reveals five closes. **Latest** returns to the newest session.
 - Open **Track record** for calibration, misses and the baseline comparison. **Present** starts a guided tour. Escape exits.
@@ -87,7 +90,10 @@ pnpm build
 node tests/smoke.mjs
 node tests/search.mjs
 node tests/price-history.mjs
+node tests/analysis.mjs
 ```
+
+To test the financial views against the running server, run `node tests/company.mjs`. Set `BASE_URL` to the printed local address if the server uses another port. This test needs statement coverage for Reliance and Infosys.
 
 Browser checks use installed Chrome, start a temporary loopback server and save screenshots under `.cache`. Set `BROWSER_CHANNEL` to `msedge` to use Edge. Tests cover date leakage, missing observations, saved metrics, the main dashboard flows, reduced motion, mobile layout and the fallback without WebGL.
 
