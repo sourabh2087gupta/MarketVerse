@@ -55,7 +55,7 @@ def prepare_media():
 
 def version():
     return "-".join(str((DATA/(key+".json")).stat().st_mtime_ns) if (DATA/(key+".json")).exists() else "-"
-                    for key in ("index","listings","next-india","next-us"))
+                    for key in ("index","listings","next-india","next-us","benchmarks"))
 
 
 def instruments():
@@ -185,7 +185,15 @@ class Handler(SimpleHTTPRequestHandler):
                 details=json.loads(state.read_bytes())
             except (OSError,ValueError):
                 details={}
-            data=dict(version=current,statements=True,updating=(CACHE/"update.lock").exists(),**details)
+            data=dict(version=current,statements=True,intraday=True,updating=(CACHE/"update.lock").exists(),**details)
+        elif url.path=="/api/intraday":
+            from pipeline.benchmarks import MARKETS, intraday
+            key=parse_qs(url.query).get("symbol",[""])[0]
+            ticker=key if key in MARKETS else tickers.get(key)
+            if not ticker:
+                self.send_error(404)
+                return
+            data=intraday(ticker)
         elif url.path in ("/api/quote", "/api/statements"):
             key=parse_qs(url.query).get("symbol",[""])[0]
             if key not in tickers:

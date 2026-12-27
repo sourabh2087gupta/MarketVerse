@@ -1,6 +1,6 @@
 # Orbit • Market Universe
 
-A local research dashboard covering NSE and BSE equities, both SME platforms, a sample of US-listed shares and seven benchmarks. It includes daily adjusted candles and volume, a historical five-session direction model, a sector map, a globe, and comparisons for two to five shares.
+A local research dashboard covering NSE and BSE equities, both SME platforms, a sample of US-listed shares and 17 stock indices, plus WTI crude and USD/INR. It includes daily adjusted candles and volume, a historical five-session direction model, a sector map, a globe, and comparisons for two to five shares.
 
 ## First run after cloning
 
@@ -21,6 +21,8 @@ In the VS Code PowerShell terminal run `python serve.py` or double-click **Start
 
 - Hover a candle for its share name and recent closes. Scroll to switch markets. Select **Enter Dashboard**, or use **Skip intro**.
 - The two silent backgrounds play automatically. The dashboard keeps its video running across page changes. Device reduced-motion preferences stop ambient motion.
+- In **Overview → Indices**, use **India**, **Global** or **View all**. Each card opens its own full-width page. Use **Full screen** for an expanded view. Search for an index by name or ticker, or add it to **Compare**. The Nifty 50 is in India and remains a reference for the historical models.
+- Charts open as lines. **1D** uses the latest available session of five-minute records with exchange-local times. The Python server checks the feed every minute while the chart is visible. Quotes can be delayed. Intraday comparisons start at the open of the first shared interval. For different trading zones use 1W or longer. If intraday data is unavailable or you are replaying a past session, the chart labels the saved open and close or shows one daily candle.
 - Star a listing on its chart or open **Watchlist** and choose **Add listing**. The list is saved in this browser for this site address. **Market movers** shows the largest changes from each listing’s previous close. Filter by exchange and SME status. The breadth bar counts all matching listings with comparable closes on the displayed date, including both listings of a dual-listed company.
 - Choose **Search shares** or press **Ctrl K**. Search by symbol or name, including forms like `IRFC.NS`, `NSE:IDEA` `Suzlon Energy`, `BSE:RELIANCE`, `500325` and `DASRA-SM.NS`. Use the exchange and SME filters together. Use the range buttons, mouse wheel and drag gestures on the chart.
 - **Analysis → Company** compares annual statements from Yahoo Finance in plain language. Profit, operating revenue, margins, operating cash flow and total debt use matching fiscal year ends. A multi-year trend requires consecutive reports. The Financial Services sector skips the debt and operating cash flow checks. These automated observations describe historical figures and can miss one-off events. **Price** shows a separate summary and is the fallback when comparable annual reports are unavailable.
@@ -39,6 +41,8 @@ Connect both devices to the same trusted home Wi-Fi. Double-click **Start Orbit 
 The phone link works over local HTTP. Keep the QR code private and avoid shared or public networks. The launcher does not modify the firewall or router. The ordinary PC launcher still listens only on this computer.
 
 ## Automatic updates
+
+Index histories refresh hourly through the local server’s update checks. Run `python -m pipeline.benchmarks` to rebuild them separately. Daily index records may still be forming during market hours. Only the historical snapshots are available in static builds.
 
 The local server queries Yahoo Finance for the selected Indian share when you open it and every minute while the tab is visible. The displayed timestamp is the feed timestamp in IST. Reopening the tab checks again. Public quotes can be delayed or unavailable. A quote is separate from the stored closing candle and never enters the model mid-session.
 
@@ -93,7 +97,7 @@ node tests/price-history.mjs
 node tests/analysis.mjs
 ```
 
-To test the financial views against the running server, run `node tests/company.mjs`. Set `BASE_URL` to the printed local address if the server uses another port. This test needs statement coverage for Reliance and Infosys.
+Run `node tests/indices.mjs` against the active server for intraday charts, full-screen navigation and mobile index pages. To test the financial views against the running server, run `node tests/company.mjs`. Set `BASE_URL` to the printed local address if the server uses another port. This test needs statement coverage for Reliance and Infosys.
 
 Browser checks use installed Chrome, start a temporary loopback server and save screenshots under `.cache`. Set `BROWSER_CHANNEL` to `msedge` to use Edge. Tests cover date leakage, missing observations, saved metrics, the main dashboard flows, reduced motion, mobile layout and the fallback without WebGL.
 

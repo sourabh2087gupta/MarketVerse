@@ -1,0 +1,46 @@
+.indices>.subhead{justify-content:start;margin-bottom:13px;gap:16px}
+.indices h2{font:600 21px var(--display);letter-spacing:-.04em}
+.indices .all-markets{margin-left:auto;color:var(--mint);font-size:13px;font-weight:600}
+.indices .markets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+.indices .markets button{min-width:0;position:relative;gap:5px}
+.indices .markets small{display:block;font:500 13px var(--display);color:#bdd1e0;line-height:1.2}
+.indices .markets .spark{max-width:35%}
+.indices .markets button>svg:last-child{position:absolute;top:9px;right:10px;color:#88a2b7}
+.indices .markets button:hover{background:linear-gradient(120deg,#123440,#0a1924);border-color:#47dcbd99}
+@media(max-width:1120px){
+ .indices .markets{grid-template-columns:repeat(5,minmax(192px,1fr))}
+ .indices .markets.expanded{grid-template-columns:repeat(auto-fit,minmax(194px,1fr))}
+}
+.dashboard .market-detail>.subhead{margin-bottom:16px}
+.market-detail>.subhead a{display:flex;align-items:center;gap:8px;font-weight:600}
+.market-detail .detail-price{font:600 30px var(--display)}
+.market-detail .detail-price em{font:500 16px var(--display);margin-left:12px}
+.market-detail .detail-periods{margin-top:10px}
+.market-detail .chart{height:clamp(350px,52vh,760px)}
+.market-detail.is-full,.market-detail:fullscreen{position:fixed;inset:0;z-index:30;background:#050e17;overflow:auto;padding:20px 3vw}
+.market-detail.is-full .chart{height:max(380px,calc(100dvh - 405px))}
+body:has(.market-detail.is-full){overflow:hidden}
+.index-stats{display:grid;grid-template-columns:1fr 1.15fr;gap:5vw}
+.index-stats .extent{margin-bottom:2px}
+.index-stats .extremes span:last-child{text-align:right}
+.period-returns{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px;margin-top:16px}
+.period-returns button{background:#0c1f30;flex-direction:column;border:1px solid var(--stroke);padding:12px 4px;border-radius:10px;font:500 13px var(--display)}
+.period-returns button:hover,.period-returns button[aria-pressed=true]{border-color:#53efc780;background:#103331}
+.session-label,.day-loading{color:#bed5e2;font-size:13px;margin-top:12px}
+.day-loading{min-height:280px;display:grid;place-items:center}
+@media(max-width:780px){
+ .index-stats{grid-template-columns:1fr;gap:25px}
+ .market-detail .detail-price{font-size:24px}
+ .market-detail .detail-price em{font-size:14px}
+ .indices>.subhead{gap:8px}
+ .indices h2{font-size:18px}
+ .indices .sizes button{padding:7px}
+ .indices .all-markets{font-size:12px;gap:2px}
+ .indices .markets.expanded{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .indices .markets.expanded button{padding:12px}
+ .indices .markets.expanded .spark{position:absolute;bottom:5px;right:9px;width:30%;height:18px}
+ .indices .markets.expanded small{padding-right:13px}
+ .market-detail .chart{height:42vh;min-height:310px}
+ .market-detail .ranges{gap:2px}
+ .market-detail .ranges button{padding:7px}
+}

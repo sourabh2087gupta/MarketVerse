@@ -1,6 +1,7 @@
 const months={"1M":1,"3M":3,"6M":6,"1Y":12,"3Y":36,"5Y":60}
-export const periods=["1W",...Object.keys(months)]
+export const periods=["1D","1W",...Object.keys(months)]
 export function startOfRange(last,range){
+  if(range==="1D")return last
   const d=new Date(last+"T00:00:00Z")
   if(range==="1W"||range==="52W")d.setUTCDate(d.getUTCDate()-(range==="1W"?7:364))
   else{
@@ -16,14 +17,14 @@ export function startOfRange(last,range){
 export function comparison(group,range){
   if(!group.length||group.some(s=>!s.bars.length))return null
   const latest=group.map(s=>s.bars.at(-1)[0]).sort().at(-1)
-  const start=startOfRange(latest,range)
+  const start=range==="1D"?group[0].bars[0][0]:startOfRange(latest,range)
   const dates=group.map(s=>new Set(s.bars.map(r=>r[0])))
   const shared=group[0].bars.filter(([d])=>d>=start&&dates.every(set=>set.has(d)))
   if(shared.length<2)return null
   const first=shared[0][0],last=shared.at(-1)[0]
   const series=group.map(({bars,symbol})=>{
     const rows=bars.filter(([d])=>d>=first&&d<=last)
-    const base=rows[0][4]
+    const base=range==="1D"?rows[0][1]:rows[0][4]
     return {symbol,points:rows.map(([time,,,,c])=>({time,value:100*(c/base-1)}))}
   })
   return {first,last,series}

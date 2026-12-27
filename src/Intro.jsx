@@ -54,7 +54,7 @@ export default function Intro({data,enter}){
     onTouchStart={e=>{start.current=e.touches[0].clientY;inspect(e.touches[0])}}
     onTouchEnd={e=>{const diff=start.current-e.changedTouches[0].clientY;if(Math.abs(diff)>35)setGlobal(diff>0)}}>
     <canvas className="art" ref={backdrop}/>
-    <div className="sky" onClick={()=>{if(s&&!global)go("share/"+encodeURIComponent(s.symbol))}}>
+    <div className="sky" onClick={()=>{if(s)go((global?"index/":"share/")+encodeURIComponent(s.symbol))}}>
       {gl?<Suspense fallback={null}><Skyline {...{towers,pointer,motion,focus,w,h}} failed={()=>setGl(false)}/></Suspense>:<canvas ref={fallback} className="art"/>}
     </div>
     <header className="top intro-ui"><Logo onClick={()=>setGlobal(false)}/>
@@ -79,7 +79,7 @@ export default function Intro({data,enter}){
       <div className="breadth"><Globe2 size={17}/>{global?"World":"Nifty 50"}<i/><span className="green"><MoveUpRight size={14}/>{positive} up</span><span className="red"><MoveDownRight size={14}/>{stocks.filter(s=>s.move<0).length} down</span></div>
     </div>
     <div className="ticker intro-ui">
-      {data.world.slice(0,5).map(s=><button key={s.symbol} onClick={()=>enter("world")}><div><strong>{s.name}</strong><div>{fmt(s.price)} <em className={tone(s.move)}>{pct(s.move)}</em></div></div><Spark stock={s}/></button>)}
+      {data.markets.filter(s=>s.region===(global?"Global":"India")).slice(0,5).map(s=><button key={s.symbol} onClick={()=>enter("index/"+encodeURIComponent(s.symbol))}><div><strong>{s.symbol==="^DJI"?"Dow Jones":s.name}</strong><div>{fmt(s.price)} <em className={tone(s.move)}>{pct(s.move)}</em></div></div><Spark stock={s}/></button>)}
     </div>
   </main>
 }

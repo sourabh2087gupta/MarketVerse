@@ -64,6 +64,12 @@ def refresh():
             except Exception as error:
                 print(region,str(error),flush=True)
                 problems.append(region)
+        try:
+            from .benchmarks import publish as publish_benchmarks
+            publish_benchmarks()
+        except Exception as error:
+            print("indices",str(error),flush=True)
+            problems.append("indices")
         status={"checked":datetime.now(IST).isoformat(),"retry":problems}
         (CACHE/"refresh-state.json").write_text(json.dumps(status))
         print(status,flush=True)

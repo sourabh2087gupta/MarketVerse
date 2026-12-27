@@ -59,7 +59,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
           <div className="subhead price"><div>₹{fmt(final[4])} {bars.length>1&&<em className={tone(change)}>{pct(change)}</em>}</div>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}</div>
           <small>Close · {day(final[0])}</small>
-          <PriceChart bars={bars} range={range} compare={!at&&compare}/>
+          <PriceChart bars={bars} range={range} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
         </section>
         <PriceHistory bars={bars} symbol={s.symbol}/>
         <section className="machine"><div className="subhead"><h3><History size={19}/>Time machine</h3>
@@ -92,19 +92,19 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
     </div>}
   </>
 }
-export function Compare({group,add,remove,replace}){
+export function Compare({group,add,remove,replace,intraday}){
   const [range,set]=useState("1Y"),[data,update]=useState(),[error,fail]=useState(false)
   useEffect(()=>{
     let live=true;update(null);fail(false)
     Promise.all(group.map(async s=>({...await load(s.file),symbol:s.symbol}))).then(d=>{if(live)update(d)},()=>{if(live)fail(true)})
     return ()=>{live=false}
   },[group])
-  return <><h1>Compare shares</h1><p>Change in closing prices over the same period. BSE and SME prices are unadjusted.</p>
+  return <><h1>Compare shares</h1><p>Compare shares and indices over the same period. BSE and SME share prices are unadjusted.</p>
     <section><div className="subhead"><div className="controls">
       {group.map((s,i)=><button key={s.symbol} style={{color:colors[i]}} className="btn" title={(group.length===2?"Replace ":"Remove ")+s.symbol} onClick={()=>group.length===2?replace(i):remove(s)}>{s.symbol}{group.length>2?<X size={14}/>:<ChevronDown size={14}/>}</button>)}
       {group.length<5&&<button className="btn" onClick={add}><Plus size={15}/>Add share</button>}</div>
       <Ranges range={range} set={set}/></div>
-      {error?<ErrorBox/>:data?<Chart comp={data} range={range}/>:<p>Loading…</p>}</section></>
+      {error?<ErrorBox/>:data?<Chart comp={data} range={range} intraday={intraday}/>:<p>Loading…</p>}</section></>
 }
 export function Report({stock,choose}){
   const {data:r,error}=useData(stock.exchange?"exchange-report.json":"report.json"),{data,error:err}=useData(stock.file)

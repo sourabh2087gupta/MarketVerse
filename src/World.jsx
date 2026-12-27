@@ -94,7 +94,7 @@ export default function World({world}){
           onPointerLeave={()=>{view.current.hover=null}} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onKeyDown={keys}>
           {gl&&land?<Canvas dpr={[1,1.5]} camera={{position:[0,0,5.4],fov:49}}><Earth {...{world,active,pick,land,view}}/></Canvas>:<Spark stock={active}/>}
         </div>
-        <strong>{active.name}　{fmt(active.price)}　<em className={tone(active.move)}>{pct(active.move)}</em></strong>
+        <a className="link" href={"#index/"+encodeURIComponent(active.symbol)}><strong>{active.name}　{fmt(active.price)}　<em className={tone(active.move)}>{pct(active.move)}</em> ↗</strong></a>
         {gl&&land&&<div className="orbit-controls">
           <button aria-label="Zoom out" onClick={()=>zoom(-.12)}><Minus size={16}/></button>
           <button aria-label="Recenter globe" onClick={()=>{view.current.scale=1;pick(active)}}><RotateCcw size={16}/></button>

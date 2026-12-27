@@ -11,11 +11,14 @@ const Dashboard=lazy(()=>import("./Dashboard"))
 function App(){
   const {data:base,error}=useData("index.json")
   const {data:more,error:extraError}=useData("listings.json")
+  const {data:catalog}=useData("benchmarks.json")
   const [status,setStatus]=useState(null)
   const data=useMemo(()=>base&&(more||extraError)?{...base,
+    world:base.world.filter(s=>s.symbol!=="^NSEI"),
+    markets:catalog?.items||[],
     stocks:[...base.stocks,...(more?.stocks||[])],
     available:base.available+(more?.available||0),
-    requested:base.requested+(more?.requested||0),missingExchange:!!extraError}:null,[base,more,extraError])
+    requested:base.requested+(more?.requested||0),missingExchange:!!extraError}:null,[base,more,extraError,catalog])
   useEffect(()=>{
     let version
     async function check(){

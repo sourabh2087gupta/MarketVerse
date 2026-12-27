@@ -100,3 +100,6 @@ if __name__ == "__main__":
         if not args.offline:
             refresh_us()
         publish(("us",))
+    if not args.offline:
+        from .benchmarks import publish as publish_benchmarks
+        publish_benchmarks()

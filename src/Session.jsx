@@ -5,10 +5,10 @@ import {Chart} from "./Charts"
 import {priceRange} from "./priceHistory"
 import "./session.css"
 
-function Sessions({bars}){
+function Sessions({bars,unit}){
   return <div className="session-wrap">
-    <table className="sessions" aria-label="Latest and previous trading sessions in rupees">
-      <thead><tr><th>Session · ₹</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead>
+    <table className="sessions" aria-label="Latest and previous trading sessions">
+      <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead>
       <tbody>{bars.slice(-2).reverse().map(([date,o,h,l,c],i)=>
         <tr key={date}><th scope="row">{i?"Previous":"Latest"}<small>{day(date)}</small></th>
           <td>{fmt(o)}</td><td className="green">{fmt(h)}</td><td className="red">{fmt(l)}</td><td>{fmt(c)}</td>
@@ -17,20 +17,20 @@ function Sessions({bars}){
   </div>
 }
 
-export function PriceChart({bars,range,compare}){
-  const [line,setLine]=useState(false),[average,toggle]=useState(false)
+export function PriceChart({bars,range,compare,symbol,intraday,unit="₹"}){
+  const [line,setLine]=useState(true),[average,toggle]=useState(false)
   return <>
-    <Sessions bars={bars}/>
+    <Sessions bars={bars} unit={unit}/>
     {bars.length===1&&<p>One session available · Volume {fmt(bars[0][5],0)}. No previous close available.</p>}
     <div className="subhead plot-tools">
       <div className="plot-type">
         <button aria-pressed={!line} onClick={()=>setLine(false)}><CandlestickChart size={15}/>Candles</button>
         <button aria-pressed={line} onClick={()=>setLine(true)}><ChartLine size={15}/>Line</button>
       </div>
-      {bars.length>=50&&<button className="average" aria-pressed={average} title="Simple average of the last 50 closing prices" onClick={()=>toggle(!average)}>50 SMA</button>}
+      {range!=="1D"&&bars.length>=50&&<button className="average" aria-pressed={average} title="Simple average of the last 50 closing prices" onClick={()=>toggle(!average)}>50 SMA</button>}
       {compare&&bars.length>1&&<button className="compare-link" onClick={compare}><Columns3 size={15}/>Compare</button>}
     </div>
-    <Chart bars={bars} range={range} line={line} average={average}/>
+    <Chart {...{bars,range,line,average,symbol,intraday}}/>
   </>
 }
 

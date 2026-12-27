@@ -1,6 +1,7 @@
 import {useEffect,useState,lazy,Suspense,useRef} from "react"
 import {Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,History,Columns3,CornerDownLeft} from "lucide-react"
-import {Logo,Spark,day,fmt,pct,tone} from "./common"
+import {Logo,day,fmt,pct,tone} from "./common"
+import {Indices,MarketDetail} from "./Indices"
 import {Share,Compare,Report} from "./Research"
 import "./dashboard.css"
 import Watchlist,{useWatchlist,Breadth} from "./Watchlist"
@@ -16,12 +17,19 @@ function SizeOptions({stocks,value,change}){
   return <div className="sizes" aria-label="NSE segment">{["","SME","Large cap","Mid cap","Small cap","Micro cap","Other NSE","Other BSE"]
     .filter(v=>!v||stocks.some(s=>s.cap===v)).map(v=><button key={v} className={value===v?"active":""} aria-pressed={value===v} onClick={()=>change(v)}>{v||"All sizes"}</button>)}</div>
 }
-function SearchBox({data,close,select,exclude=[],directory=false}){
+function SearchBox({data,indices,close,select,exclude=[],directory=false}){
   const [q,set]=useState(""),[cursor,move]=useState(0)
   const [venue,setVenue]=useState("")
   const [cap,filter]=useState(""),[limit,expand]=useState(60)
   const dialog=useRef()
-  const found=matches(data.stocks,q,cap,exclude,venue)
+  const stocks=matches(data.stocks,q,cap,exclude,venue)
+  const term=q.toUpperCase().replace(/[^A-Z0-9]/g,"")
+  const markets=indices&&term&&!cap?data.markets.filter(m=>{
+    if(exclude.includes(m.symbol))return false
+    const aliases=[m.name,m.symbol,m.symbol==="^NSEBANK"?"BANKNIFTY":""]
+    return (!venue||m.market===venue)&&aliases.some(a=>a.toUpperCase().replace(/[^A-Z0-9]/g,"").startsWith(term))
+  }):[]
+  const found=[...markets,...stocks]
   function reset(){move(0);expand(60);dialog.current.querySelector(".matches").scrollTop=0}
   useEffect(()=>{dialog.current.showModal()},[])
   useEffect(()=>{dialog.current.querySelector(".selected")?.scrollIntoView({block:"nearest"})},[cursor])
@@ -33,10 +41,10 @@ function SearchBox({data,close,select,exclude=[],directory=false}){
           if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(cursor+1>=limit)expand(limit+60);move(Math.max(0,Math.min(found.length-1,cursor+(e.key==="ArrowUp"?-1:1))))}
         }}/><button onClick={close} aria-label="Close"><X/></button></label>
       <Sizes {...{venue,setVenue}} stocks={data.stocks} value={cap} change={v=>{filter(v);reset()}}/>
-      <div className="match-count" aria-live="polite">{fmt(found.length,0)} {found.length===1?"share":"shares"} · {day(data.asOf)}</div>
+      <div className="match-count" aria-live="polite">{fmt(stocks.length,0)} {stocks.length===1?"share":"shares"}{markets.length?" · "+markets.length+" benchmarks":""} · {day(data.asOf)}</div>
       <div className="matches">{found.slice(0,limit).map((s,i)=><button className={i===cursor?"selected":""} disabled={!directory&&!s.file} onClick={()=>select(s)} key={s.symbol}>
-        <div><strong>{s.ticker||s.symbol}</strong> <span className="series">{s.exchange||"NSE"} {s.sme?"SME · ":""}{s.series||"EQ"} {s.code}</span><small>{s.name}</small></div>
-        {s.file?<div className="quote"><strong>₹{fmt(s.price)}</strong>{s.move==null?<small>1 session</small>:<small className={tone(s.move)}>{pct(s.move)}</small>}{s.date!==data.asOf&&<small>{day(s.date)}</small>}</div>:<small>History unavailable</small>}
+        {s.region?<div><strong>{s.name}</strong><small>{s.market} · {s.symbol}</small></div>:<div><strong>{s.ticker||s.symbol}</strong> <span className="series">{s.exchange||"NSE"} {s.sme?"SME · ":""}{s.series||"EQ"} {s.code}</span><small>{s.name}</small></div>}
+        {s.file?<div className="quote"><strong>{s.region?"":"₹"}{fmt(s.price)}</strong>{s.move==null?<small>1 session</small>:<small className={tone(s.move)}>{pct(s.move)}</small>}{s.date!==data.asOf&&<small>{day(s.date)}</small>}</div>:<small>History unavailable</small>}
         <CornerDownLeft size={17}/></button>)}
         {found.length>limit&&<button className="link" onClick={()=>expand(limit+60)}>Show more shares</button>}
         {!found.length&&<p>No matches. {cap?"Try All sizes or another name.":"Try a company name, ticker or BSE code."}</p>}</div>
@@ -76,7 +84,8 @@ export default function Dashboard({data,route,status}){
   const [section,id]=route.split("/")
   const stock=data.stocks.find(s=>encodeURIComponent(s.symbol)===(id&&id!=="search"?id:"RELIANCE")&&(s.file||section==="share"))||data.stocks[0]
   const [group,setGroup]=useState(()=>[stock,...data.stocks.filter(s=>["TCS","HDFCBANK","INFY"].includes(s.symbol)&&s!==stock)].filter(s=>s.move!=null).slice(0,3))
-  const open=s=>{show(null);location.hash="share/"+encodeURIComponent(s.symbol)}
+  const market=section==="index"&&data.markets.find(s=>encodeURIComponent(s.symbol)===id)
+  const open=s=>{show(null);location.hash=(s.region?"index/":"share/")+encodeURIComponent(s.symbol)}
   const navigate=p=>location.hash=p
   function guide(index){
     if(index<0||index===steps.length){
@@ -101,16 +110,17 @@ export default function Dashboard({data,route,status}){
       <button className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
       <button className="btn" onClick={()=>guide(0)} aria-label="Presentation mode"><Presentation size={17}/><span>Present</span></button>
     </header>
-    <nav>{sections.map(([path,text,Icon])=><a className={(section==="share"?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
+    <nav>{sections.map(([path,text,Icon])=><a className={(["share","index"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
     <main key={route}>
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
       {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
-      {section==="dashboard"&&<div className="markets">{data.world.slice(0,5).map(s=><button key={s.symbol} onClick={()=>navigate("world")}><div><small>{s.name}</small><strong>{fmt(s.price)}</strong><em className={tone(s.move)}>{pct(s.move)}</em></div><Spark stock={s}/></button>)}</div>}
+      {section==="dashboard"&&<Indices markets={data.markets} open={open}/>}
+      {section==="index"&&(market?<MarketDetail market={market} intraday={status?.intraday} compare={()=>show("peer")}/>:<p>Index unavailable. <a className="link" href="#dashboard">Back to overview</a></p>)}
       {["dashboard","share"].includes(section)&&<Share stocks={data.stocks} open={open} pair={s=>{setGroup([stock,s]);navigate("compare")}} compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
       {section==="map"&&<MapView data={data} open={open}/>}
       {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
-      {section==="compare"&&<Compare group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
+      {section==="compare"&&<Compare intraday={status?.intraday} group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
       {section==="record"&&<Report stock={stock} choose={()=>show("record")}/>}
       {section==="credits"&&<section>
         <h1>Credits</h1>
@@ -120,15 +130,15 @@ export default function Dashboard({data,route,status}){
         <p>Daily records from NSE, BSE and Yahoo Finance. Land outlines from Natural Earth. Icons by Lucide. Typefaces by Manrope and Space Grotesk contributors.</p>
         <a href="#dashboard" className="link">Return to overview</a>
       </section>}
-      {!sections.some(s=>s[0]===section)&&!["share","credits"].includes(section)&&<a href="#dashboard">Return to overview</a>}
+      {!sections.some(s=>s[0]===section)&&!["share","credits","index"].includes(section)&&<a href="#dashboard">Return to overview</a>}
     </main>
     <footer>NSE and BSE trade files · Yahoo Finance · {fmt(data.available??data.stocks.length,0)} charts for {fmt(data.requested,0)} exchange listings · {day(data.asOf)}<br/>
       {status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Static snapshot · Run python serve.py for automatic checks"}<br/>
       The sample uses today’s constituents. Missing delisted shares can make historical results look better (survivorship bias). · <a href="#credits">Credits</a></footer>
-    {modal&&<SearchBox data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:(typeof modal==="object"||["compare","peer"].includes(modal))?[...(modal==="peer"?[stock.symbol]:group.map(s=>s.symbol)),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
+    {modal&&<SearchBox indices={typeof modal==="object"||["share","compare","peer"].includes(modal)} data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:(typeof modal==="object"||["compare","peer"].includes(modal))?[...(modal==="peer"?[(market||stock).symbol]:group.map(s=>s.symbol)),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
       if(modal==="watchlist"){watch.toggle(s.symbol);show(null)}
       else if(typeof modal==="object"){setGroup(group.map((item,i)=>i===modal.replace?s:item));show(null)}
-      else if(modal==="peer"){setGroup([stock,s]);show(null);navigate("compare")}
+      else if(modal==="peer"){setGroup([market||stock,s]);show(null);navigate("compare")}
       else if(modal==="compare"){setGroup([...group,s]);show(null)}
       else if(modal==="record"){navigate("record/"+encodeURIComponent(s.symbol));show(null)}
       else open(s)
