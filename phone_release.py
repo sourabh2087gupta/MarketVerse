@@ -4,7 +4,7 @@ Only the files inside release/ belong in Git. Keep the keys outside it.
 """
 from pathlib import Path
 import os
-import secrets
+import gzip
 import shutil
 import sys
 import zipfile
@@ -22,7 +22,6 @@ def seal(bundle):
     release.mkdir(parents=True,exist_ok=False)
     key=AESGCM.generate_key(bit_length=256)
     (target/"snapshot.key").write_text(key.hex())
-    (target/"login.txt").write_text("Username: marketverse\nPassword: "+secrets.token_urlsafe(24)+"\n")
     shutil.copy2(__file__,release/"phone_release.py")
     (release/"requirements.txt").write_text((bundle/"requirements.txt").read_text()+"cryptography>=44\n")
     cipher=AESGCM(key)
@@ -53,6 +52,12 @@ def unpack():
             file.write(cipher.decrypt(payload[:12],payload[12:],part.name.encode()))
         with zipfile.ZipFile(file) as archive:
             archive.extractall("app")
+    # Reuse the large encrypted data snapshot for interface-only updates.
+    if Path("public-app").is_dir():
+        shutil.copytree("public-app","app",dirs_exist_ok=True)
+    for name in ("index.json","listings.json"):
+        path=Path("app/dist/data")/name
+        path.with_suffix(".json.gz").write_bytes(gzip.compress(path.read_bytes(),mtime=0))
 
 
 if __name__=="__main__":

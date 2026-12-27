@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "MarketVerse",
+  "short_name": "MarketVerse",
+  "description": "Explore market charts, indices and your personal watchlist.",
+  "start_url": "./#dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#050b12",
+  "background_color": "#050b12",
+  "icons": [
+    {"src":"./app-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./app-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"./app-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Search shares","url":"./#dashboard/search"},
+    {"name":"Watchlist","url":"./#watchlist"},
+    {"name":"Global pulse","url":"./#world"}
+  ]
+}
