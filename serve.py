@@ -1,0 +1,227 @@
+"""Orbit's loopback-only app server. No public write endpoints or arbitrary proxying."""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from datetime import datetime
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, urlsplit, parse_qs
+
+ROOT=Path(__file__).resolve().parent
+DIST=ROOT/"dist"
+DATA=DIST/"data"
+CACHE=ROOT/".cache"
+PY=ROOT/".venv"/"Scripts"/"python.exe"
+PYTHON=str(PY if PY.exists() else Path(sys.executable))
+cache={}
+tickers={}
+quote_lock=threading.BoundedSemaphore(5)
+
+
+def launch_in_venv(script):
+    """Hand off to the local Python environment, including when run from VS Code."""
+    if PY.exists() and Path(sys.executable).resolve()!=PY.resolve():
+        try:
+            result=subprocess.call([str(PY),str(Path(script).resolve()),*sys.argv[1:]],cwd=ROOT)
+        except KeyboardInterrupt:
+            result=0
+        raise SystemExit(result)
+
+
+def prepare_media():
+    """Restore the four background assets after a partial interface build."""
+    for stem in ("orbit-rise","tidal-flow"):
+        for ext in (".mp4",".jpg"):
+            src=ROOT/"public"/"media"/(stem+ext)
+            dest=DIST/"media"/src.name
+            if not src.is_file():
+                if not dest.is_file():
+                    print("Missing background asset:",src.name,flush=True)
+                continue
+            if not dest.is_file() or dest.stat().st_size!=src.stat().st_size or dest.stat().st_mtime_ns<src.stat().st_mtime_ns:
+                dest.parent.mkdir(exist_ok=True)
+                tmp=dest.with_suffix(ext+f".{os.getpid()}.tmp")
+                shutil.copy2(src,tmp)
+                tmp.replace(dest)
+
+
+def version():
+    return "-".join(str((DATA/(key+".json")).stat().st_mtime_ns) if (DATA/(key+".json")).exists() else "-"
+                    for key in ("index","listings","next-india","next-us"))
+
+
+def instruments():
+    symbols={}
+    for file in ["index.json","listings.json"]:
+        if not (DATA/file).exists():
+            continue
+        for s in json.loads((DATA/file).read_bytes())["stocks"]:
+            key=s["symbol"]
+            symbols[key]=s.get("ticker",key)+(".BO" if s.get("exchange")=="BSE" else "-SM.NS" if s.get("sme") else ".NS")
+    return symbols
+
+
+def snapshot(key):
+    from pipeline.exchange import request,IST
+    ticker=tickers[key]
+    now=time.monotonic()
+    if ticker in cache and now-cache[ticker][0]<55:
+        return cache[ticker][1]
+    if not quote_lock.acquire(timeout=2):
+        return {"unavailable":True}
+    try:
+        raw=request("https://query1.finance.yahoo.com/v8/finance/chart/"+quote(ticker,safe="")+"?interval=1m&range=1d")
+        item=json.loads(raw)["chart"]["result"][0]
+        meta=item["meta"]
+        if meta["symbol"].upper()!=ticker.upper() or meta["currency"]!="INR":
+            raise ValueError("Unmatched quote")
+        price=float(meta["regularMarketPrice"])
+        if not math.isfinite(price) or price<=0:
+            raise ValueError("Invalid quote")
+        stamp=datetime.fromtimestamp(meta["regularMarketTime"],IST)
+        result=dict(price=price,asOf=stamp.isoformat(),source="Yahoo Finance")
+    except Exception:
+        result={"unavailable":True}
+    finally:
+        quote_lock.release()
+    cache[ticker]=(now,result)
+    return result
+
+
+def monitor():
+    CACHE.mkdir(exist_ok=True)
+    while True:
+        with (CACHE/"updates.log").open("a",encoding="utf8") as log:
+            subprocess.run([PYTHON,"-u","-m","pipeline.refresh"],stdout=log,stderr=log,cwd=ROOT)
+        time.sleep(900)
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_request(self,code="-",size="-"):
+        if str(code) not in {"200","206","304"}:
+            super().log_request(code,size)
+
+    # Mobile Safari requests byte ranges, including a short probe before playback.
+    # The phone server inherits this only after checking its pairing cookie.
+    def send_head(self):
+        self.remaining=None
+        path=Path(self.translate_path(self.path))
+        header=self.headers.get("Range","")
+        if path.suffix.lower()!=".mp4" or not header or not path.is_file():
+            return super().send_head()
+        size=path.stat().st_size
+        match=re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})",header.strip())
+        start,end=match.groups() if match else ("","")
+        if start:
+            first=int(start)
+            last=min(int(end),size-1) if end else size-1
+        else:
+            first=max(0,size-int(end or 0))
+            last=size-1
+        if first>last:
+            self.send_response(416)
+            self.send_header("Content-Range",f"bytes */{size}")
+            self.send_header("Content-Length","0")
+            self.end_headers()
+            return None
+        self.remaining=last-first+1
+        self.send_response(206)
+        self.send_header("Content-Type","video/mp4")
+        self.send_header("Content-Range",f"bytes {first}-{last}/{size}")
+        self.send_header("Content-Length",str(self.remaining))
+        self.end_headers()
+        stream=path.open("rb")
+        stream.seek(first)
+        return stream
+
+    def copyfile(self,source,outputfile):
+        try:
+            if self.remaining is None:
+                return super().copyfile(source,outputfile)
+            while self.remaining:
+                chunk=source.read(min(self.remaining,131072))
+                if not chunk:
+                    break
+                outputfile.write(chunk)
+                self.remaining-=len(chunk)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+            # Navigating away normally cancels a background video mid-stream.
+            pass
+
+    def end_headers(self):
+        if urlsplit(self.path).path.endswith(".mp4"):
+            self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","private, max-age=3600")
+        else:
+            self.send_header("Cache-Control","no-cache")
+        super().end_headers()
+
+    def do_GET(self):
+        global tickers
+        url=urlsplit(self.path)
+        if url.path=="/api/status":
+            current=version()
+            if self.server.current!=current:
+                tickers=instruments()
+                self.server.current=current
+            state=CACHE/"refresh-state.json"
+            try:
+                details=json.loads(state.read_bytes())
+            except (OSError,ValueError):
+                details={}
+            data=dict(version=current,updating=(CACHE/"update.lock").exists(),**details)
+        elif url.path=="/api/quote":
+            key=parse_qs(url.query).get("symbol",[""])[0]
+            if key not in tickers:
+                self.send_error(404)
+                return
+            data=snapshot(key)
+        else:
+            return super().do_GET()
+        body=json.dumps(data,allow_nan=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):
+            pass
+
+
+def main():
+    global tickers
+    launch_in_venv(__file__)
+    os.chdir(ROOT)
+    if not (DIST/"index.html").exists():
+        raise SystemExit("Run pnpm build first.")
+    prepare_media()
+    tickers=instruments()
+    address=("127.0.0.1",4180)
+    try:
+        server=ThreadingHTTPServer(address,partial(Handler,directory=str(DIST)))
+    except OSError:
+        server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=str(DIST)))
+    with server:
+        server.current=version()
+        threading.Thread(target=monitor,daemon=True).start()
+        url=f"http://127.0.0.1:{server.server_port}/"
+        print("Orbit is running at",url,"- press Ctrl+C to stop.",flush=True)
+        if "--no-browser" not in sys.argv:
+            webbrowser.open(url)
+        server.serve_forever()
+
+
+if __name__=="__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nOrbit stopped.")

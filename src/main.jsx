@@ -1,0 +1,49 @@
+import {createRoot} from "react-dom/client"
+import {useMemo,useState,lazy,Suspense,useEffect} from "react"
+import "@fontsource-variable/manrope/index.css"
+import "@fontsource-variable/space-grotesk/index.css"
+import "./style.css"
+import Intro from "./Intro"
+import {Backdrop} from "./Backdrop"
+import {useData,ErrorBox} from "./common"
+const Dashboard=lazy(()=>import("./Dashboard"))
+
+function App(){
+  const {data:base,error}=useData("index.json")
+  const {data:more,error:extraError}=useData("listings.json")
+  const [status,setStatus]=useState(null)
+  const data=useMemo(()=>base&&(more||extraError)?{...base,
+    stocks:[...base.stocks,...(more?.stocks||[])],
+    available:base.available+(more?.available||0),
+    requested:base.requested+(more?.requested||0),missingExchange:!!extraError}:null,[base,more,extraError])
+  useEffect(()=>{
+    let version
+    async function check(){
+      try{
+        const r=await fetch("./api/status",{cache:"no-store"})
+        if(!r.ok||!r.headers.get("content-type")?.includes("json"))return
+        const state=await r.json()
+        if(version && state.version!==version&&!state.updating)location.reload()
+        if(!version)version=state.version
+        setStatus(state)
+      }catch{setStatus(null)}
+    }
+    check()
+    const timer=setInterval(check,60000)
+    return ()=>clearInterval(timer)
+  },[])
+  const [route,set]=useState(location.hash.slice(1))
+  useEffect(()=>{
+    const change=()=>{set(location.hash.slice(1));scrollTo(0,0)}
+    window.addEventListener("hashchange",change)
+    return ()=>window.removeEventListener("hashchange",change)
+  },[])
+  const loading=<div className="center">Loading Orbit…</div>
+  if(error)return <ErrorBox/>
+  if(!data)return loading
+  return <Backdrop dashboard={Boolean(route)}>
+    {route?<Suspense fallback={loading}><Dashboard data={data} route={route} status={status}/></Suspense>:
+      <Intro data={data} enter={path=>location.hash=path||"dashboard"}/>}
+  </Backdrop>
+}
+createRoot(document.getElementById("root")).render(<App/>)

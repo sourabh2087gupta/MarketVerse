@@ -1,0 +1,132 @@
+import {useEffect,useState,lazy,Suspense,useRef} from "react"
+import {Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,History,Columns3,CornerDownLeft} from "lucide-react"
+import {Logo,Spark,day,fmt,pct,tone} from "./common"
+import {Share,Compare,Report} from "./Research"
+import "./dashboard.css"
+import Watchlist,{useWatchlist,Breadth} from "./Watchlist"
+import Ranking from "./Ranking"
+import {matches} from "./search"
+const World=lazy(()=>import("./World"))
+const sections=[["dashboard","Overview",LayoutGrid],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3],["record","Track record",History]]
+function Sizes({stocks,value,change,venue,setVenue}){
+  return <div className="segments"><div className="sizes venues">{["","NSE","BSE"].map(v=><button key={v} className={venue===v?"active":""} onClick={()=>{setVenue(v);change("")}}>{v||"Both exchanges"}</button>)}</div>
+    <SizeOptions {...{stocks,value,change}}/></div>
+}
+function SizeOptions({stocks,value,change}){
+  return <div className="sizes" aria-label="NSE segment">{["","SME","Large cap","Mid cap","Small cap","Micro cap","Other NSE","Other BSE"]
+    .filter(v=>!v||stocks.some(s=>s.cap===v)).map(v=><button key={v} className={value===v?"active":""} aria-pressed={value===v} onClick={()=>change(v)}>{v||"All sizes"}</button>)}</div>
+}
+function SearchBox({data,close,select,exclude=[],directory=false}){
+  const [q,set]=useState(""),[cursor,move]=useState(0)
+  const [venue,setVenue]=useState("")
+  const [cap,filter]=useState(""),[limit,expand]=useState(60)
+  const dialog=useRef()
+  const found=matches(data.stocks,q,cap,exclude,venue)
+  function reset(){move(0);expand(60);dialog.current.querySelector(".matches").scrollTop=0}
+  useEffect(()=>{dialog.current.showModal()},[])
+  useEffect(()=>{dialog.current.querySelector(".selected")?.scrollIntoView({block:"nearest"})},[cursor])
+  return <dialog ref={dialog} onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+    <div className="lookup">
+      <label><Search/><input autoFocus placeholder="Search by name or symbol" value={q} onChange={e=>{set(e.target.value);reset()}}
+        onKeyDown={e=>{
+          if(e.key==="Enter"&&found[cursor]&&(directory||found[cursor].file))select(found[cursor])
+          if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(cursor+1>=limit)expand(limit+60);move(Math.max(0,Math.min(found.length-1,cursor+(e.key==="ArrowUp"?-1:1))))}
+        }}/><button onClick={close} aria-label="Close"><X/></button></label>
+      <Sizes {...{venue,setVenue}} stocks={data.stocks} value={cap} change={v=>{filter(v);reset()}}/>
+      <div className="match-count" aria-live="polite">{fmt(found.length,0)} {found.length===1?"share":"shares"} · {day(data.asOf)}</div>
+      <div className="matches">{found.slice(0,limit).map((s,i)=><button className={i===cursor?"selected":""} disabled={!directory&&!s.file} onClick={()=>select(s)} key={s.symbol}>
+        <div><strong>{s.ticker||s.symbol}</strong> <span className="series">{s.exchange||"NSE"} {s.sme?"SME · ":""}{s.series||"EQ"} {s.code}</span><small>{s.name}</small></div>
+        {s.file?<div className="quote"><strong>₹{fmt(s.price)}</strong>{s.move==null?<small>1 session</small>:<small className={tone(s.move)}>{pct(s.move)}</small>}{s.date!==data.asOf&&<small>{day(s.date)}</small>}</div>:<small>History unavailable</small>}
+        <CornerDownLeft size={17}/></button>)}
+        {found.length>limit&&<button className="link" onClick={()=>expand(limit+60)}>Show more shares</button>}
+        {!found.length&&<p>No matches. {cap?"Try All sizes or another name.":"Try a company name, ticker or BSE code."}</p>}</div>
+    </div>
+  </dialog>
+}
+function MapView({data,open}){
+  const [venue,setVenue]=useState("")
+  const [cap,filter]=useState(""),[q,set]=useState(""),[limit,expand]=useState(120)
+  const results=matches(data.stocks,q,cap,[],venue).filter(s=>s.file&&s.move!=null&&s.date===data.asOf)
+  const grouped=Object.groupBy(results.slice(0,limit),s=>s.sector)
+  return <>
+    <h1>Market map</h1><p>Daily change by sector · {day(data.asOf)} · Select a share for its history.</p>
+    <div className="subhead filters"><Sizes {...{venue,setVenue}} stocks={data.stocks} value={cap} change={v=>{filter(v);expand(120)}}/>
+      <input placeholder="Filter the map" value={q} onChange={e=>{set(e.target.value);expand(120)}}/></div>
+    <Breadth rows={results}/>
+    <p>Showing {Math.min(limit,results.length)} of {fmt(results.length,0)} shares with current prices</p>
+    <div className="sectors">{Object.entries(grouped).sort((a,b)=>b[1].length-a[1].length).map(([sector,items])=>
+      <section key={sector}><h3>{sector}</h3><div className="tiles">{items.map(s=>
+        <button key={s.symbol} style={{background:`rgba(${s.move<0?"244,56,90":"0,211,154"},${.16+Math.min(.56,Math.abs(s.move)*.18)})`}} title={s.name} onClick={()=>open(s)}>
+          {s.symbol}<small>{pct(s.move)}</small></button>)}</div></section>)}</div>
+    {limit<results.length&&<button className="btn" onClick={()=>expand(limit+120)}>Show more shares</button>}
+  </>
+}
+const steps=[
+  ["dashboard","Market overview","Start with the index moves. Search for a share or zoom in on the price chart."],
+  ["share","Five-session estimate","Read the probability and its biggest influences. Try an earlier date to reveal the outcome."],
+  ["map","Sector map","Look for groups of shares moving together. Each tile opens a price history."],
+  ["world","Global pulse","Select a market to locate it on the globe and see its recent closes."],
+  ["compare","Compare shares","All lines start at zero so changes are comparable across price levels."],
+  ["record","Check the evidence","Compare each model with the simple baselines and inspect the misses."]
+]
+export default function Dashboard({data,route,status}){
+  const [modal,show]=useState(route==="dashboard/search"?"share":null),[tour,step]=useState(-1)
+  useEffect(()=>{if(route==="dashboard/search")history.replaceState(null,"","#dashboard")},[route])
+  const watch=useWatchlist()
+  const [section,id]=route.split("/")
+  const stock=data.stocks.find(s=>encodeURIComponent(s.symbol)===(id&&id!=="search"?id:"RELIANCE")&&(s.file||section==="share"))||data.stocks[0]
+  const [group,setGroup]=useState(()=>[stock,...data.stocks.filter(s=>["TCS","HDFCBANK","INFY"].includes(s.symbol)&&s!==stock)].filter(s=>s.move!=null).slice(0,3))
+  const open=s=>{show(null);location.hash="share/"+encodeURIComponent(s.symbol)}
+  const navigate=p=>location.hash=p
+  function guide(index){
+    if(index<0||index===steps.length){
+      step(-1)
+      if(document.fullscreenElement)document.exitFullscreen()
+      return
+    }
+    if(index===0&&tour<0)document.documentElement.requestFullscreen?.().catch(()=>{})
+    step(index);navigate(steps[index][0])
+  }
+  useEffect(()=>{
+    function key(e){
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();show("share")}
+      if(e.key==="Escape"&&!modal&&tour>=0)guide(-1)
+    }
+    const exit=()=>{if(!document.fullscreenElement)step(-1)}
+    document.addEventListener("fullscreenchange",exit);window.addEventListener("keydown",key)
+    return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("fullscreenchange",exit)}
+  },[modal,tour])
+  return <div className="dashboard">
+    <header><Logo onClick={()=>{guide(-1);navigate("")}}/>
+      <button className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
+      <button className="btn" onClick={()=>guide(0)} aria-label="Presentation mode"><Presentation size={17}/><span>Present</span></button>
+    </header>
+    <nav>{sections.map(([path,text,Icon])=><a className={(section==="share"?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
+    <main key={route}>
+      {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
+      {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
+      {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
+      {section==="dashboard"&&<div className="markets">{data.world.slice(0,5).map(s=><button key={s.symbol} onClick={()=>navigate("world")}><div><small>{s.name}</small><strong>{fmt(s.price)}</strong><em className={tone(s.move)}>{pct(s.move)}</em></div><Spark stock={s}/></button>)}</div>}
+      {["dashboard","share"].includes(section)&&<Share watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
+      {section==="map"&&<MapView data={data} open={open}/>}
+      {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
+      {section==="compare"&&<Compare group={group} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
+      {section==="record"&&<Report stock={stock} choose={()=>show("record")}/>}
+      {!sections.some(s=>s[0]===section)&&section!=="share"&&<a href="#dashboard">Return to overview</a>}
+    </main>
+    <footer>NSE and BSE trade files · Yahoo Finance · {fmt(data.available??data.stocks.length,0)} charts for {fmt(data.requested,0)} exchange listings · {day(data.asOf)}<br/>
+      {status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Static snapshot · Run python serve.py for automatic checks"}<br/>
+      The sample uses today’s constituents. Missing delisted shares can make historical results look better (survivorship bias).<br/>
+      Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a> · Personal research only</footer>
+    {modal&&<SearchBox data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:modal==="compare"?[...group.map(s=>s.symbol),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
+      if(modal==="watchlist"){watch.toggle(s.symbol);show(null)}
+      else if(modal==="compare"){setGroup([...group,s]);show(null)}
+      else if(modal==="record"){navigate("record/"+encodeURIComponent(s.symbol));show(null)}
+      else open(s)
+    }}/>}
+    {tour>=0&&<div className="guide"><div><strong>{tour+1} / {steps.length}　{steps[tour][1]}</strong><p>{steps[tour][2]}</p></div>
+      <button onClick={()=>guide(tour-1)} disabled={!tour} aria-label="Previous"><ChevronLeft/></button>
+      <button className="primary" onClick={()=>guide(tour+1)}>{tour===steps.length-1?"Finish":"Next"}<ArrowRight size={16}/></button>
+      <button aria-label="End presentation" onClick={()=>guide(-1)}><X size={18}/></button></div>}
+  </div>
+}

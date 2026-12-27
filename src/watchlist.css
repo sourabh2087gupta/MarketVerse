@@ -1,0 +1,36 @@
+.watch-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.watch-grid h3 svg,.pin[aria-pressed=true],.pin:hover{color:#ffce70}
+.pin{width:36px;height:36px;flex:none;border-radius:10px;color:#9fb6ca}
+.pin:hover,.pin[aria-pressed=true]{background:#ffce7014}
+.listing,.listing button:last-child,.symbol-group,.distribution>div,.directions,.mover-filters label{display:flex;align-items:center;gap:8px}
+.listing{border-top:1px solid var(--stroke);padding:6px 0}
+.listing:hover{background:#7cb9cc0b}
+.listing button:last-child{flex:1;min-width:0;text-align:left;padding:6px 0;font:500 15px var(--display)}
+.listing span:first-child{min-width:0;margin-right:auto}
+.listing span:first-child,.listing small:last-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listing em{min-width:78px;text-align:right}
+.listing span:nth-child(2){text-align:right;white-space:nowrap}
+.watch-grid section>.subhead:first-child{margin-bottom:18px}
+.empty-watch{display:grid;justify-items:center;text-align:center;padding:52px 0;max-width:310px;margin:auto}
+.empty-watch>svg{color:#ffd379;margin-bottom:16px}
+.mover-filters label{font-size:13px;cursor:pointer}
+.mover-filters input{margin:0;accent-color:var(--mint)}
+.distribution{margin:18px 0;color:#bac9d8;font:500 14px var(--display);font-variant-numeric:tabular-nums}
+.distribution>div{justify-content:space-between}
+.distribution .split{margin-top:8px;gap:0;overflow:hidden;border-radius:8px}
+.split span{height:7px;background:#73899e}
+.split span:first-child{background:var(--mint)}
+.split span:last-child{background:var(--red)}
+.directions button{padding:9px 14px;border-bottom:2px solid transparent;color:var(--muted)}
+.directions button[aria-pressed=true]{border-color:currentColor;color:var(--mint)}
+.directions button:last-child[aria-pressed=true]{color:var(--red)}
+.watch-grid section>small{display:block;margin-top:14px}
+@media(max-width:960px){.watch-grid{display:block}.empty-watch{padding:20px 0}}
+@media(max-width:580px){
+  .watch-grid section{padding:14px}
+  .listing,.listing button:last-child{gap:4px;font-size:13px}
+  .listing em{min-width:60px}
+  .distribution{font-size:12px}
+  .pin{width:32px}
+  .empty-watch h3{font-size:16px}
+}
