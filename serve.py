@@ -108,6 +108,8 @@ def monitor():
 
 
 class MarketVerseServer(ThreadingHTTPServer):
+    # Several dashboard tabs can request styles, movies and exchange data together.
+    request_queue_size = 64
     # Windows SO_REUSEADDR can allow two processes to serve the same port.
     allow_reuse_address = os.name != "nt"
 

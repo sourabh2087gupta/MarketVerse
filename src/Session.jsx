@@ -18,7 +18,7 @@ function Sessions({bars,unit}){
 }
 
 export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRange}){
-  const [line,setLine]=useState(false),[selection,toggle]=useState({line:[],candles:averages.map(a=>a.days)})
+  const [line,setLine]=useState(false),[selection,toggle]=useState({line:[],candles:[]})
   const panel=useRef(null),[full,expand]=useState(false)
   useEffect(()=>{
     const sync=()=>expand(document.fullscreenElement===panel.current)
@@ -49,7 +49,7 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRan
     toggle({...selection,[mode]:average.includes(n)?average.filter(d=>d!==n):[...average,n]})
   }
   return <div ref={panel} className={"price-chart"+(full?" expanded":"")}>
-    {full?<div className="subhead chart-caption"><div><strong>{symbol}</strong> · {unit} <small>{day(bars[0][0])} – {day(bars.at(-1)[0])}</small></div>
+    {full?<div className="subhead chart-caption"><div><strong>{symbol}</strong> · {unit} <small>History from {day(bars[0][0])} · Latest {day(bars.at(-1)[0])}</small></div>
       <Ranges range={range} set={setRange}/></div>:<Sessions bars={bars} unit={unit}/>}
     {bars.length===1&&<p>One session available · Volume {fmt(bars[0][5],0)}. No previous close available.</p>}
     <div className="subhead plot-tools">
@@ -68,7 +68,7 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRan
         return <button key={days} disabled={!enabled} aria-label={days+" SMA"} style={{"--ma":color}}
           title={enabled?"Simple average of "+days+" recorded closes":"Needs "+days+" closing prices"}
           aria-pressed={enabled&&average.includes(days)} onClick={()=>flip(days)}>
-          <span>{days} SMA</span><b>{enabled?fmt(value):"—"}</b>
+          <span>{enabled&&average.includes(days)?"✓ ":""}{days} SMA</span><b>{enabled?fmt(value):"—"}</b>
         </button>
       })}
     </div>}

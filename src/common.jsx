@@ -28,9 +28,7 @@ export function useData(file){
   },[file])
   return state.file===file?state:{}
 }
-export function Logo({onClick}){
-  return <button className="brand" onClick={onClick} aria-label="MarketVerse home"><img width="38" height="38" src="./marketverse.svg" alt=""/>MarketVerse</button>
-}
+export {default as Logo} from "./Brand"
 export function Spark({stock:s}){
   const a=s.spark, min=Math.min(...a),range=Math.max(...a)-min||1
   const points=a.map((n,i)=>[i*100/(a.length-1),28-26*(n-min)/range]).join(" ")

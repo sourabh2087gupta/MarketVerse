@@ -19,6 +19,7 @@ python serve.py
 
 In the VS Code PowerShell terminal run `python serve.py` or double-click **Start MarketVerse.cmd** on Windows. The prebuilt app runs without pnpm. Keep its window open. The launcher uses Python to serve the existing production build on this computer. Closing the window stops it. When the build is missing, the launcher first tries `pnpm build`.
 
+- Select the arrow beside **MarketVerse** in the dashboard to preview four logos. **Save logo** applies the choice to the home page, dashboard and browser icon for this browser and site address.
 - Hover a candle for its share name and recent closes. Scroll to switch markets. Select **Enter Dashboard**, or use **Skip intro**.
 - The two silent backgrounds play automatically. The dashboard keeps its video running across page changes. Device reduced-motion preferences stop ambient motion.
 - In **Overview → Indices**, use **India**, **Global** or **View all**. Each card opens its own full-width page. Use **Full screen** for an expanded view. Search for an index by name or ticker, or add it to **Compare**. The Nifty 50 is in India and remains a reference for the historical models.
@@ -30,11 +31,11 @@ In the VS Code PowerShell terminal run `python serve.py` or double-click **Start
 - **Analysis → Company** compares annual statements from Yahoo Finance in plain language. Profit, operating revenue, margins, operating cash flow and total debt use matching fiscal year ends. A multi-year trend requires consecutive reports. The Financial Services sector skips the debt and operating cash flow checks. These automated observations describe historical figures and can miss one-off events. **Price** shows a separate summary and is the fallback when comparable annual reports are unavailable.
 - **Peers** compares up to 12 listings with the same sector, exchange and closing date, prioritizing the same size category.
 - The current Python server retrieves statements on demand, caches successful responses under `.cache/statements` for the day in India and marks older results if the feed fails. Static hosting and replays use price history alone. After updating the server code, restart `python serve.py` to enable these views. The optional `MARKETVERSE_PORT` environment variable sets a preferred loopback port.
-- On a share page, **Latest** and **Previous** show the last two recorded trading sessions. The quote above them can be newer and displays its own day high and low when available. Switch between **Candles** and **Line**, hover for prices and volume, and toggle the 10, 20, 50 and 200-session simple moving averages. Candles start with all available averages visible.
+- On a share page, **Latest** and **Previous** show the last two recorded trading sessions. The quote above them can be newer and displays its own day high and low when available. Switch between **Candles** and **Line**, hover for prices and volume, and toggle the 10, 20, 50 and 200-session simple moving averages. All moving averages start off. Switch on only the periods you want. The chart settings do not change the Trend Radar filter.
 - The 52-week bar locates the displayed close between the lowest low and highest high in the trailing 364 calendar days. Short histories show the available range. Under **Price**, the pros and cons summarize price changes over up to 20 close-to-close intervals and the gap from the 50-session average. They use only the prices revealed in a replay.
 - Use **Compare** beside the chart to select a second listing. **1W** spans seven calendar days back from the newest selected close. Returns use the first and last shared dates in the selected period. Fewer than two shared dates produces a message instead of a misleading comparison.
 - In **Time machine**, choose an earlier date. The chart ends on the selected session. **Play** reveals five closes. **Latest** returns to the newest session.
-- Open **Track record** for calibration, misses and the baseline comparison. **Present** starts a guided tour. Escape exits.
+- On a share page, select **View track record** below the price range for calibration, misses and the baseline comparison. **Present** starts a guided tour. Escape exits.
 
 ## Open on your phone
 
@@ -95,7 +96,7 @@ The five-session model estimates whether the close five Nifty sessions later exc
 
 The full-universe build trains on every 16th exchange session for each symbol, staggered by roster position to limit memory and repeated observations. It evaluates every eligible test session. The smaller Nifty build trains on all eligible rows. Each January and July, an expanding training window ends six sessions before the first test session. The next five sessions are excluded as training anchors. Scaling and fitting use the training rows only. One pooled logistic model supplies the displayed probabilities and its three largest signed contributions. LightGBM, the training majority and the last five-day trend are evaluated alongside it. Daily risk uses the trailing 20-session standard deviation. It is a descriptive measure.
 
-See **Track record** for the current run. The report includes precision, ROC-AUC, Brier score and probability calibration.
+Use **View track record** on a share page for the current run. The report includes precision, ROC-AUC, Brier score and probability calibration.
 
 Historical results are simulations from today's adjusted history and roster. Overlapping targets, later vendor corrections and missing delisted shares limit interpretation. Historical charts can contain revised absolute price levels. Each successful run saves its latest estimate separately in the share's archive. The first saved estimate for a date is preserved on refresh.
 
@@ -111,6 +112,8 @@ node tests/search.mjs
 node tests/price-history.mjs
 node tests/trends.mjs
 node tests/trend-ui.mjs
+node tests/brand.mjs
+node tests/chart-fullscreen.mjs
 node tests/analysis.mjs
 ```
 

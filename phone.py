@@ -87,7 +87,7 @@ def pairing_page(link):
 
 
 def phone_server(host):
-    server=ThreadingHTTPServer((host,0),partial(PhoneHandler,directory=str(serve.DIST)))
+    server=serve.MarketVerseServer((host,0),partial(PhoneHandler,directory=str(serve.DIST)))
     server.authority=f"{host}:{server.server_port}"
     server.token=secrets.token_urlsafe(24)
     server.current=serve.version()

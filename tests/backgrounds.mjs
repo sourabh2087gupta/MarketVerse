@@ -37,7 +37,7 @@ try{
   await moving("tidal-flow")
   await snap("overview")
   const handle=await v.elementHandle()
-  for(const route of ["trends","watchlist","next","map","world","compare","record","dashboard"]){
+  for(const route of ["trends","watchlist","next","map","world","compare","dashboard"]){
     await p.locator('nav a[href="#'+route+'"]').click()
     await expect(p.getByRole("button",{name:/background video/i})).toHaveCount(0)
     await moving("tidal-flow")

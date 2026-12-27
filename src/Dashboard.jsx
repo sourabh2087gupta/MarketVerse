@@ -1,5 +1,5 @@
 import {useEffect,useState,lazy,Suspense,useRef} from "react"
-import {Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,History,Columns3,CornerDownLeft} from "lucide-react"
+import {Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,Columns3,CornerDownLeft} from "lucide-react"
 import {Logo,day,fmt,pct,tone} from "./common"
 import {Indices,MarketDetail} from "./Indices"
 import {Share,Compare,Report} from "./Research"
@@ -9,7 +9,7 @@ import TrendRadar from "./TrendRadar"
 import Ranking from "./Ranking"
 import {matches} from "./search"
 const World=lazy(()=>import("./World"))
-const sections=[["dashboard","Overview",LayoutGrid],["trends","Trend Radar",Radar],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3],["record","Track record",History]]
+const sections=[["dashboard","Overview",LayoutGrid],["trends","Trend Radar",Radar],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3]]
 function Sizes({stocks,value,change,venue,setVenue}){
   return <div className="segments"><div className="sizes venues">{["","NSE","BSE"].map(v=><button key={v} className={venue===v?"active":""} onClick={()=>{setVenue(v);change("")}}>{v||"Both exchanges"}</button>)}</div>
     <SizeOptions {...{stocks,value,change}}/></div>
@@ -75,8 +75,7 @@ const steps=[
   ["share","Five-session estimate","Read the probability and its biggest influences. Try an earlier date to reveal the outcome."],
   ["map","Sector map","Look for groups of shares moving together. Each tile opens a price history."],
   ["world","Global pulse","Select a market to locate it on the globe and see its recent closes."],
-  ["compare","Compare shares","All lines start at zero so changes are comparable across price levels."],
-  ["record","Check the evidence","Compare each model with the simple baselines and inspect the misses."]
+  ["compare","Compare shares","All lines start at zero so changes are comparable across price levels."]
 ]
 export default function Dashboard({data,route,status}){
   const [modal,show]=useState(route==="dashboard/search"?"share":null),[tour,step]=useState(-1)
@@ -99,6 +98,7 @@ export default function Dashboard({data,route,status}){
   }
   useEffect(()=>{
     function key(e){
+      if(document.querySelector("dialog.logo-picker[open]"))return
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();show("share")}
       if(e.key==="Escape"&&!modal&&tour>=0)guide(-1)
     }
@@ -107,11 +107,11 @@ export default function Dashboard({data,route,status}){
     return ()=>{window.removeEventListener("keydown",key);document.removeEventListener("fullscreenchange",exit)}
   },[modal,tour])
   return <div className="dashboard">
-    <header><Logo onClick={()=>{guide(-1);navigate("")}}/>
+    <header><Logo selectable onClick={()=>{guide(-1);navigate("")}}/>
       <button aria-label="Search shares" className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
       <button className="btn" onClick={()=>guide(0)} aria-label="Presentation mode"><Presentation size={17}/><span>Present</span></button>
     </header>
-    <nav>{sections.map(([path,text,Icon])=><a className={(["share","index"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
+    <nav>{sections.map(([path,text,Icon])=><a className={(["share","index","record"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
     <main key={route}>
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
@@ -132,7 +132,7 @@ export default function Dashboard({data,route,status}){
         <p>Daily records from NSE, BSE and Yahoo Finance. Land outlines from Natural Earth. Icons by Lucide. Typefaces by Manrope and Space Grotesk contributors.</p>
         <a href="#dashboard" className="link">Return to overview</a>
       </section>}
-      {!sections.some(s=>s[0]===section)&&!["share","credits","index"].includes(section)&&<a href="#dashboard">Return to overview</a>}
+      {!sections.some(s=>s[0]===section)&&!["share","credits","index","record"].includes(section)&&<a href="#dashboard">Return to overview</a>}
     </main>
     <footer>NSE and BSE trade files · Yahoo Finance · {fmt(data.available??data.stocks.length,0)} charts for {fmt(data.requested,0)} exchange listings · {day(data.asOf)}<br/>
       {status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Static snapshot · Run python serve.py for automatic checks"}<br/>
