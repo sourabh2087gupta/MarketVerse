@@ -3,6 +3,7 @@ import {ArrowRight,ArrowUpRight,Mouse,Globe2,ChevronDown,ChevronUp,MoveUpRight,M
 import {gsap} from "gsap"
 import {Logo,Spark,day,fmt,pct,tone,reduced,webgl} from "./common"
 import {landscape,paint,drawFlat} from "./art"
+import Install from "./Install"
 const Skyline=lazy(()=>import("./Skyline"))
 
 export default function Intro({data,enter}){
@@ -16,6 +17,7 @@ export default function Intro({data,enter}){
   useEffect(()=>{
     const onResize=()=>resize([innerWidth,innerHeight])
     const onKey=e=>{
+      if(document.querySelector("dialog[open]"))return
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();enter("dashboard/search")}
       if(e.key==="ArrowDown")setGlobal(true)
       if(e.key==="ArrowUp")setGlobal(false)
@@ -66,7 +68,10 @@ export default function Intro({data,enter}){
       <div className="eyebrow"><span className="line"/>{global?"Global markets":"Indian markets"}</div>
       <h1>Market<br/><span>Verse</span></h1>
       <p>{global?"See how markets around the world moved, from Tokyo to New York.":"Explore the Nifty 50 in 3D. Each candle is a stock. Its height shows the day’s move."}</p>
-      <button className="primary" onClick={()=>go()}>Enter Dashboard <ArrowRight size={21}/></button>
+      <div className="intro-actions">
+        <button className="primary" onClick={()=>go()}>Enter Dashboard <ArrowRight size={21}/></button>
+        <Install/>
+      </div>
     </div>
     <div className="rail intro-ui">
       {[false,true].map((v,i)=><button key={i} className={v===global?"active":""} aria-label={v?"World markets":"Indian markets"} onClick={()=>setGlobal(v)}>0{i+1}<b/></button>)}

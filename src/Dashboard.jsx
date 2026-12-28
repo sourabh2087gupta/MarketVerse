@@ -2,7 +2,8 @@ import {useEffect,useState,lazy,Suspense,useRef} from "react"
 import {Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,Columns3,CornerDownLeft} from "lucide-react"
 import {Logo,day,fmt,pct,tone} from "./common"
 import {Indices,MarketDetail} from "./Indices"
-import {Share,Compare,Report} from "./Research"
+import {Share,Compare} from "./Research"
+import Install from "./Install"
 import "./dashboard.css"
 import Watchlist,{useWatchlist,Breadth} from "./Watchlist"
 import TrendRadar from "./TrendRadar"
@@ -72,7 +73,7 @@ function MapView({data,open}){
 }
 const steps=[
   ["dashboard","Market overview","Start with the index moves. Search for a share or zoom in on the price chart."],
-  ["share","Five-session estimate","Read the probability and its biggest influences. Try an earlier date to reveal the outcome."],
+  ["share","Five-session estimate","Read the probability and its biggest influences. Replay earlier sessions to explore past prices."],
   ["map","Sector map","Look for groups of shares moving together. Each tile opens a price history."],
   ["world","Global pulse","Select a market to locate it on the globe and see its recent closes."],
   ["compare","Compare shares","All lines start at zero so changes are comparable across price levels."]
@@ -82,6 +83,10 @@ export default function Dashboard({data,route,status}){
   useEffect(()=>{if(route==="dashboard/search")history.replaceState(null,"","#dashboard")},[route])
   const watch=useWatchlist()
   const [section,id]=route.split("/")
+  useEffect(()=>{
+    const item=document.querySelector(".dashboard nav .current")
+    if(item)item.parentElement.scrollLeft=item.offsetLeft-item.parentElement.offsetLeft-14
+  },[section])
   const stock=data.stocks.find(s=>encodeURIComponent(s.symbol)===(id&&id!=="search"?id:"RELIANCE")&&(s.file||section==="share"))||data.stocks[0]
   const [group,setGroup]=useState(()=>[stock,...data.stocks.filter(s=>["TCS","HDFCBANK","INFY"].includes(s.symbol)&&s!==stock)].filter(s=>s.move!=null).slice(0,3))
   const market=section==="index"&&data.markets.find(s=>encodeURIComponent(s.symbol)===id)
@@ -98,7 +103,7 @@ export default function Dashboard({data,route,status}){
   }
   useEffect(()=>{
     function key(e){
-      if(document.querySelector("dialog.logo-picker[open]"))return
+      if(document.querySelector("dialog[open]"))return
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();show("share")}
       if(e.key==="Escape"&&!modal&&tour>=0)guide(-1)
     }
@@ -109,9 +114,10 @@ export default function Dashboard({data,route,status}){
   return <div className="dashboard">
     <header><Logo selectable onClick={()=>{guide(-1);navigate("")}}/>
       <button aria-label="Search shares" className="search" onClick={()=>show("share")}><Search size={17}/>Search shares<kbd>Ctrl K</kbd></button>
+      <Install/>
       <button className="btn" onClick={()=>guide(0)} aria-label="Presentation mode"><Presentation size={17}/><span>Present</span></button>
     </header>
-    <nav>{sections.map(([path,text,Icon])=><a className={(["share","index","record"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
+    <nav>{sections.map(([path,text,Icon])=><a className={(["share","index"].includes(section)?"dashboard":section)===path?"current":""} href={"#"+path} key={path}><Icon size={16}/>{text}{path==="watchlist"&&watch.symbols.length>0?" ("+watch.symbols.length+")":""}</a>)}</nav>
     <main key={route}>
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
@@ -119,11 +125,10 @@ export default function Dashboard({data,route,status}){
       {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
       {section==="dashboard"&&<Indices markets={data.markets} open={open}/>}
       {section==="index"&&(market?<MarketDetail market={market} intraday={status?.intraday} compare={()=>show("peer")}/>:<p>Index unavailable. <a className="link" href="#dashboard">Back to overview</a></p>)}
-      {["dashboard","share"].includes(section)&&<Share stocks={data.stocks} open={open} pair={s=>{setGroup([stock,s]);navigate("compare")}} compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
+      {["dashboard","share"].includes(section)&&<Share key={stock.symbol} stocks={data.stocks} open={open} pair={s=>{setGroup([stock,s]);navigate("compare")}} compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
       {section==="map"&&<MapView data={data} open={open}/>}
       {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
       {section==="compare"&&<Compare intraday={status?.intraday} group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
-      {section==="record"&&<Report stock={stock} choose={()=>show("record")}/>}
       {section==="credits"&&<section>
         <h1>Credits</h1>
         <h4>TradingView Lightweight Charts™</h4>
@@ -132,17 +137,16 @@ export default function Dashboard({data,route,status}){
         <p>Daily records from NSE, BSE and Yahoo Finance. Land outlines from Natural Earth. Icons by Lucide. Typefaces by Manrope and Space Grotesk contributors.</p>
         <a href="#dashboard" className="link">Return to overview</a>
       </section>}
-      {!sections.some(s=>s[0]===section)&&!["share","credits","index","record"].includes(section)&&<a href="#dashboard">Return to overview</a>}
+      {!sections.some(s=>s[0]===section)&&!["share","credits","index"].includes(section)&&<a href="#dashboard">Return to overview</a>}
     </main>
     <footer>NSE and BSE trade files · Yahoo Finance · {fmt(data.available??data.stocks.length,0)} charts for {fmt(data.requested,0)} exchange listings · {day(data.asOf)}<br/>
-      {status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Static snapshot · Run python serve.py for automatic checks"}<br/>
+      {status?.feedFailed?"Daily feed unavailable · Showing saved records":status?.snapshot?"Checking daily records…":status?.daily?"Daily closes · India "+day(status.daily.india)+" · US "+day(status.daily.us):status?status.updating?"Checking for closing records…":status.retry?.length?"Waiting for published records. Automatic retry enabled.":"Automatic close checks enabled":"Saved daily records"}<br/>
       The sample uses today’s constituents. Missing delisted shares can make historical results look better (survivorship bias). · <a href="#credits">Credits</a></footer>
     {modal&&<SearchBox indices={typeof modal==="object"||["share","compare","peer"].includes(modal)} data={data} directory={modal==="share"||modal==="watchlist"} close={()=>show(null)} exclude={modal==="watchlist"?watch.symbols:(typeof modal==="object"||["compare","peer"].includes(modal))?[...(modal==="peer"?[(market||stock).symbol]:group.map(s=>s.symbol)),...data.stocks.filter(s=>s.move==null).map(s=>s.symbol)]:[]} select={s=>{
       if(modal==="watchlist"){watch.toggle(s.symbol);show(null)}
       else if(typeof modal==="object"){setGroup(group.map((item,i)=>i===modal.replace?s:item));show(null)}
       else if(modal==="peer"){setGroup([market||stock,s]);show(null);navigate("compare")}
       else if(modal==="compare"){setGroup([...group,s]);show(null)}
-      else if(modal==="record"){navigate("record/"+encodeURIComponent(s.symbol));show(null)}
       else open(s)
     }}/>}
     {tour>=0&&<div className="guide"><div><strong>{tour+1} / {steps.length}　{steps[tour][1]}</strong><p>{steps[tour][2]}</p></div>

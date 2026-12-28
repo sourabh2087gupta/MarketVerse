@@ -10,7 +10,7 @@ function Sessions({bars,unit}){
     <table className="sessions" aria-label="Latest and previous trading sessions">
       <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead>
       <tbody>{bars.slice(-2).reverse().map(([date,o,h,l,c],i)=>
-        <tr key={date}><th scope="row">{i?"Previous":"Latest"}<small>{day(date)}</small></th>
+        <tr key={date}><th scope="row">{i?"Prior close":"Last close"}<small>{day(date)}</small></th>
           <td>{fmt(o)}</td><td className="green">{fmt(h)}</td><td className="red">{fmt(l)}</td><td>{fmt(c)}</td>
         </tr>)}</tbody>
     </table>
@@ -76,7 +76,7 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRan
   </div>
 }
 
-export function PriceHistory({bars,symbol}){
+export function PriceHistory({bars}){
   const {low,high,first,short,position}=priceRange(bars)
   const last=bars.at(-1)
   return <section id="history" tabIndex={-1} className="history-summary">
@@ -88,6 +88,5 @@ export function PriceHistory({bars,symbol}){
       <span>High <strong>₹{fmt(high[2])}</strong><small>{day(high[0])}</small></span>
     </div>
     <div className="extent"><span style={{left:position+"%"}}/></div>
-    <div><a className="link" href={"#record/"+encodeURIComponent(symbol)}>View track record →</a></div>
   </section>
 }

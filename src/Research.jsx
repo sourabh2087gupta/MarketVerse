@@ -29,7 +29,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
   const [range,setRange]=useState("6M"), [at,pick]=useState(""),[step,setStep]=useState(0)
   const reports=useStatements(s.symbol,status?.statements)
   const peers=useMemo(()=>sectorPeers(stocks,s),[stocks,s])
-  const row=at?data?.forecasts.find(r=>r[0]===at):data?.forecasts.findLast(r=>r[0]===s.date)
+  const row=data?.forecasts.findLast(r=>r[0]===s.date)
   const session=data?.bars.findIndex(r=>r[0]===at)
   const bars=useMemo(()=>at?data.bars.slice(0,session+1+step):data?.bars,[data,at,session,step])
   useEffect(()=>{
@@ -45,8 +45,8 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
     {reports&&<div className="share company-grid"><Analysis stock={s} data={reports}/></div>}</>
   if(error)return <ErrorBox/>
   if(!data)return <div className="center">Loading prices…</div>
-  const recent=data.forecasts.filter(r=>r[4]!=null&&r[0]>=data.bars[0][0]&&r[0]<s.date)
-  const final=bars.at(-1), change=bars.length>1?100*(final[4]/bars.at(-2)[4]-1):0
+  const recent=data.bars.slice(0,-5)
+  const final=bars.at(-1)
   const select=d=>{pick(d);setStep(0)}
   return <>
     <div className="share company-grid">
@@ -55,13 +55,13 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
           <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
           <p>{s.name}{s.archiveOnly?" · Historical prices only":s.exchange?" · Exchange prices"+(data.bars[0][0]<"2024-07-09"?" with earlier Yahoo Finance history":""):""}</p>
           <JumpLinks peers={!at&&peers.length>0&&s.move!=null}/>
-          {status&&!at&&!s.archiveOnly&&<Quote stock={s}/>}
-          <div className="subhead price"><div>₹{fmt(final[4])} {bars.length>1&&<em className={tone(change)}>{pct(change)}</em>}</div>
-            {bars.length>1&&<Ranges range={range} set={setRange}/>}</div>
-          <small>Close · {day(final[0])} · History from {day(bars[0][0])}</small>
+          <Quote stock={s} enabled={!!status&&!at&&!s.archiveOnly} bars={bars}>
+            {bars.length>1&&<Ranges range={range} set={setRange}/>}
+          </Quote>
+          <small>Daily history · {day(bars[0][0])} – {day(final[0])}</small>
           <PriceChart bars={bars} range={range} setRange={setRange} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
         </section>
-        <PriceHistory bars={bars} symbol={s.symbol}/>
+        <PriceHistory bars={bars}/>
         <section className="machine"><div className="subhead"><h3><History size={19}/>Time machine</h3>
           <button disabled={!at} onClick={()=>select("")}><RotateCcw size={14}/>Latest</button></div>
           {recent.length?<><p>Pick a past session. Play reveals the next five closes.</p>
@@ -72,16 +72,16 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
                 if(!at)pick(recent.at(-1)[0])
                 setStep(reduced()?5:1)
               }}><Play size={15}/>{step===5?"Replay":"Play"}</button>
-              {step===5?<strong className={tone(row[4])}>{pct(row[4])} · {((row[1]>=.5)===(row[4]>0))?"Correct direction":"Miss"}</strong>:step>0?<small>Day {step} of 5</small>:null}
+              {step===5?<strong className={tone(final[4]-data.bars[session][4])}>Five-session move {pct(100*(final[4]/data.bars[session][4]-1))}</strong>:step>0?<small>Day {step} of 5</small>:null}
             </div><small>Non-trading dates use the previous available session.</small></>:<p>No completed replays yet.</p>}
         </section>
       </div>
       <div className="stack company-side">
         <Analysis stock={s} bars={bars} data={reports} replay={!!at}/>
-        {data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>}
+        {!at&&(data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
         {!at&&position>=0&&next.asOf===s.date&&<section>
-          <h3>Next session</h3><p>{percent(next.rows[position][1])} chance of a higher close · Rank {fmt(position+1,0)} of {fmt(next.rows.length,0)} Indian listings</p>
-          <a className="link" href="#next">See ranking and historical results →</a>
+          <h3>Next session</h3><small>Based on the {day(s.date)} close · An estimate, not a guarantee</small><p>{percent(next.rows[position][1])} chance of a higher close · Rank {fmt(position+1,0)} of {fmt(next.rows.length,0)} Indian listings</p>
+          <a className="link" href="#next">See next-session rankings →</a>
           <Disclaimer/>
         </section>}
       </div>
@@ -104,40 +104,4 @@ export function Compare({group,add,remove,replace,intraday}){
       {group.length<5&&<button className="btn" onClick={add}><Plus size={15}/>Add share</button>}</div>
       <Ranges range={range} set={set}/></div>
       {error?<ErrorBox/>:data?<Chart comp={data} range={range} intraday={intraday}/>:<p>Loading…</p>}</section></>
-}
-export function Report({stock,choose}){
-  const {data:r,error}=useData(stock.exchange?"exchange-report.json":"report.json"),{data,error:err}=useData(stock.file)
-  const [filter,set]=useState("All"), [count,more]=useState(12)
-  if(error||err)return <ErrorBox/>
-  if(!r||!data)return <div className="center">Loading results…</div>
-  if(data.pending)return <section>Refreshing exchange results…</section>
-  const models=r.models
-  const correct=row=>(row[1]>=.5)===(row[4]>0)
-  const rows=data.forecasts.filter(row=>row[4]!=null&&(filter==="All"||correct(row)===(filter==="Correct"))).reverse()
-  return <><h1>Track record</h1>
-    <p>{fmt(r.count,0)} completed walk-forward estimates · {day(r.folds[0].first)} to {day(r.folds.at(-1).last)} · {stock.exchange?"BSE and NSE SME · Tested using the NSE main-board model":"NSE main board"}</p>
-    <section>
-      <h3>Model comparison</h3>
-      <div className="scroll"><table><thead><tr>{["Method","Precision","ROC-AUC","Brier score"].map(k=><th key={k}>{k}</th>)}</tr></thead>
-        <tbody>{Object.entries(models).map(([name,m])=><tr key={name}><td>{name}</td><td>{percent(m.precision)}</td><td>{fmt(m.auc,3)}</td><td>{fmt(m.brier,3)}</td></tr>)}</tbody>
-      </table></div>
-      <p>Majority uses the most frequent training outcome. Trend repeats the last five-day direction. Logistic regression powers the dashboard. A lower Brier score means less probability error.</p>
-      <details><summary>Calibration and testing method</summary>
-        {r.stride&&<p>Training uses every {r.stride}th exchange session per share, staggered across companies. Evaluation includes all eligible sessions.</p>}
-        <p>Average estimate → actual frequency of higher closes, grouped into ten percentage point bands. Each training window ends six sessions before testing starts. The five intervening sessions are excluded. Models refit every half-year. Overlapping outcomes are correlated.</p>
-        {Object.entries(models).map(([name,m])=><div key={name}><h4>{name}</h4>
-          {m.calibration.map(([p,a,n])=><p key={p}>{percent(p)} → {percent(a)} ({fmt(n,0)} samples)</p>)}</div>)}
-        <p>Risk uses 20-session daily volatility. Low is below 1%, moderate is 1% to under 2%, and high is 2% or more. Influences are the three largest weighted inputs relative to training means. They describe the model and do not establish cause.</p>
-        <Disclaimer/>
-      </details>
-    </section>
-    <section><div className="subhead"><button className="symbol" onClick={choose}>{stock.symbol}<ChevronDown/></button>
-      <div className="ranges">{["All","Correct","Misses"].map(v=><button className={filter===v?"chosen":""} onClick={()=>{set(v);more(12)}} key={v}>{v}</button>)}</div></div>
-      <p>Historical simulations · {fmt(rows.length,0)} results</p><Disclaimer/>
-      <div className="scroll"><table><thead><tr>{["As of","Chance up","Fifth session","Actual move","Direction"].map(n=><th key={n}>{n}</th>)}</tr></thead>
-        <tbody>{rows.slice(0,count).map(r=><tr key={r[0]}><td>{day(r[0])}</td><td>{percent(r[1])}</td><td>{day(r[5])}</td><td>{pct(r[4])}</td><td className={correct(r)?"green":"red"}>{correct(r)?"Correct":"Miss"}</td></tr>)}</tbody></table></div>
-      {count<rows.length&&<button className="link" onClick={()=>more(count+30)}>Show more</button>}
-      <details><summary>Saved end-of-day estimates</summary><Disclaimer/>
-        {Object.values(data.archive).reverse().map(([d,p])=><p key={d}>{day(d)} · {percent(p)} chance up</p>)}</details>
-    </section></>
 }

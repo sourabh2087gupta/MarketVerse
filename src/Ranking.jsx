@@ -22,13 +22,11 @@ export default function Ranking({stocks,open}){
       <div className="ranges">{[["india","India"],["us","US-listed sample"]].map(([key,label])=>
         <button key={key} className={key===region?"chosen":""} onClick={()=>{setRegion(key);reset()}}>{label}</button>)}</div>
     </div>
-    <p>Ranked by estimated probability of closing higher on the next trading day. A high rank can still mean a probability below 50%.</p>
+    <p>Estimates compare the next trading session’s close with the dated close below. Prices can fall during the day or finish lower, even for the highest-ranked shares.</p>
     {error?<p>Next-session results are unavailable. Five-day results are still available on each Indian share page.</p>:!data?<p>Loading estimates…</p>:<>
       <section className="rank-summary">
-        <div><small>Top 10 closed higher</small><h2>{percent(data.topRate)}</h2><small>{fmt(data.topCount,0)} past estimates</small></div>
-        <div><small>All listings · Up rate</small><h2>{percent(data.upRate)}</h2><small>{fmt(data.count,0)} observations</small></div>
-        <div><small>Eligible listings</small><h2>{fmt(data.rows.length,0)}</h2><small>As of {day(data.asOf)}</small></div>
-        <div><small>Historical test · 90 sessions</small><h3>{us?"US sample":"NSE and BSE"}</h3><small>{day(data.start)} – {day(data.end)}</small></div>
+        <div><small>Eligible listings</small><h2>{fmt(data.rows.length,0)}</h2><small>{us?"US sample":"NSE and BSE"}</small></div>
+        <div><small>Last close</small><h2>{day(data.asOf)}</h2><small>Estimates use completed sessions</small></div>
       </section>
       <section className="ranks">
         <div className="subhead"><h3>Highest estimates · {day(data.asOf)}</h3><small>{fmt(data.rows.length,0)} eligible {us?"of "+Object.keys(data.companies).length+" US-listed companies":"Indian listings"}</small></div>
@@ -46,7 +44,7 @@ export default function Ranking({stocks,open}){
           </tr>)}</tbody></table></div>
         {!rows.length&&<p>No eligible match. A model score needs 61 valid sessions, positive volume and the latest close.</p>}
         {limit<rows.length&&<button className="btn" onClick={()=>more(limit+25)}>Show more</button>}
-        <details><summary>How to read these rankings</summary><p>The one-day logistic model uses recent returns, volatility, relative volume and moving averages. It is trained separately for each region using up to 420 sessions. The historical test holds out the last 90 completed forecasts with a one-session gap. Top 10 is the fraction of each day’s ten highest scores that finished higher, averaged across those dates. Filters keep the original ranks and region-wide statistics.</p>
+        <details><summary>How to read these rankings</summary><p>The one-day logistic model uses recent returns, volatility, relative volume and moving averages. It is trained separately for each region using up to 420 sessions. Filters keep the original ranks.</p>
         <p>{us?"This is a selected US-listed sample, including international companies.":"A company traded on both exchanges may appear twice. BSE and SME prices are unadjusted. Large price changes and trading gaps can exclude a share."} Past returns and the current roster can bias results. Model probabilities can be poorly calibrated.</p></details>
       </section>
     </>}

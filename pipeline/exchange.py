@@ -24,7 +24,8 @@ def request(url):
     if not hasattr(LOCAL,"session"):
         LOCAL.session = requests.Session()
         LOCAL.session.headers["User-Agent"]="Mozilla/5.0"
-    r=LOCAL.session.get(url,timeout=(8,22))
+    timeout=(3,6) if "interval=1m&" in url or "interval=5m&" in url else (8,22)
+    r=LOCAL.session.get(url,timeout=timeout)
     r.raise_for_status()
     return r.content
 

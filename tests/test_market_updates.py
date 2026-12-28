@@ -21,7 +21,7 @@ class MarketUpdates(unittest.TestCase):
 
     def test_quote_day_range(self):
         meta = dict(symbol="DEMO.NS", currency="INR", regularMarketPrice=100, regularMarketTime=1723629600,
-                    regularMarketDayHigh=103, regularMarketDayLow=96)
+                    regularMarketDayHigh=103, regularMarketDayLow=96, chartPreviousClose=99)
         def quote():
             raw = json.dumps({"chart": {"result": [{"meta": meta}]}})
             with patch.dict(serve.tickers, {"DEMO": "DEMO.NS"}), patch.dict(serve.cache, {}, clear=True), \
@@ -29,10 +29,24 @@ class MarketUpdates(unittest.TestCase):
                 return serve.snapshot("DEMO")
         result = quote()
         self.assertEqual((result["low"], result["high"]), (96, 103))
+        self.assertEqual(result["previousClose"],99)
+        meta["chartPreviousClose"]=0
+        self.assertNotIn("previousClose",quote())
         meta["regularMarketDayHigh"] = 98
         self.assertNotIn("high", quote())
         del meta["regularMarketDayLow"]
         self.assertEqual(quote()["price"], 100)
+
+    def test_browser_data(self):
+        for name in ("report.json","exchange-report.json"):
+            with self.assertRaises(FileNotFoundError):
+                serve.browser_data(Path(name))
+        sample=dict(bars=[["2025-01-02",1,2,1,2]],archive={"old":1},
+                    forecasts=[["2025-01-01",.2,1,[],1],["2025-01-02",.3,1,[],None]],
+                    topRate=.4,accuracy=.6,brier=.2,baseline=.25)
+        with patch.object(Path,"read_bytes",return_value=json.dumps(sample).encode()):
+            self.assertEqual(json.loads(serve.browser_data(Path("stock.json"))),
+                             dict(bars=sample["bars"],forecasts=[["2025-01-02",.3,1,[]]]))
 
     def test_session_cutoff(self):
         d=datetime(2026,12,24,15,59,tzinfo=IST)

@@ -20,8 +20,11 @@ function App(){
     available:base.available+(more?.available||0),
     requested:base.requested+(more?.requested||0),missingExchange:!!extraError}:null,[base,more,extraError,catalog])
   useEffect(()=>{
-    let version
+    let version=document.querySelector('meta[name="marketverse-release"]')?.content
+    let checking=false
     async function check(){
+      if(checking||document.hidden)return
+      checking=true
       try{
         const r=await fetch("./api/status",{cache:"no-store"})
         if(!r.ok||!r.headers.get("content-type")?.includes("json"))return
@@ -29,11 +32,14 @@ function App(){
         if(version && state.version!==version&&!state.updating)location.reload()
         if(!version)version=state.version
         setStatus(state)
-      }catch{setStatus(null)}
+      }catch{/* Keep the quote timer active during brief network failures. */}
+      finally{checking=false}
     }
     check()
     const timer=setInterval(check,60000)
-    return ()=>clearInterval(timer)
+    document.addEventListener("visibilitychange",check)
+    window.addEventListener("online",check)
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check)}
   },[])
   const [route,set]=useState(location.hash.slice(1))
   useEffect(()=>{
@@ -50,3 +56,6 @@ function App(){
   </Backdrop>
 }
 createRoot(document.getElementById("root")).render(<App/>)
+if(import.meta.env.PROD&&"serviceWorker" in navigator){
+  navigator.serviceWorker.register("./sw.js").catch(()=>{/* Web access works without installation. */})
+}

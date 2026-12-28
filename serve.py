@@ -1,5 +1,6 @@
 """MarketVerse's loopback-only app server. No public write endpoints or arbitrary proxying."""
 import json
+import io
 import math
 import os
 import re
@@ -66,6 +67,13 @@ def instruments():
         for s in json.loads((DATA/file).read_bytes())["stocks"]:
             key=s["symbol"]
             symbols[key]=s.get("ticker",key)+(".BO" if s.get("exchange")=="BSE" else "-SM.NS" if s.get("sme") else ".NS")
+    us=DATA/"next-us.json"
+    if not us.exists() and (DATA/"next-us.json.gz").exists():
+        import gzip
+        sample=json.loads(gzip.decompress((DATA/"next-us.json.gz").read_bytes()))
+    else:
+        sample=json.loads(us.read_bytes()) if us.exists() else {}
+    symbols.update({"US:"+key:key for key in sample.get("companies",{})})
     return symbols
 
 
@@ -73,7 +81,7 @@ def snapshot(key):
     from pipeline.exchange import request,IST
     ticker=tickers[key]
     now=time.monotonic()
-    if ticker in cache and now-cache[ticker][0]<55:
+    if ticker in cache and now-cache[ticker][0]<14:
         return cache[ticker][1]
     if not quote_lock.acquire(timeout=2):
         return {"unavailable":True}
@@ -81,13 +89,22 @@ def snapshot(key):
         raw=request("https://query1.finance.yahoo.com/v8/finance/chart/"+quote(ticker,safe="")+"?interval=1m&range=1d")
         item=json.loads(raw)["chart"]["result"][0]
         meta=item["meta"]
-        if meta["symbol"].upper()!=ticker.upper() or meta["currency"]!="INR":
+        if meta["symbol"].upper()!=ticker.upper() or meta["currency"]!=("USD" if key.startswith("US:") else "INR"):
             raise ValueError("Unmatched quote")
         price=float(meta["regularMarketPrice"])
         if not math.isfinite(price) or price<=0:
             raise ValueError("Invalid quote")
         stamp=datetime.fromtimestamp(meta["regularMarketTime"],IST)
         result=dict(price=price,asOf=stamp.isoformat(),source="Yahoo Finance")
+        from datetime import timezone,timedelta
+        zone=timezone(timedelta(seconds=meta.get("gmtoffset",19800)))
+        result["sessionDate"]=stamp.astimezone(zone).date().isoformat()
+        hours=meta.get("currentTradingPeriod",{}).get("regular",{})
+        if hours.get("start") and hours.get("end"):
+            result["sessionOpen"]=hours["start"]<=time.time()<hours["end"]
+        previous=meta.get("chartPreviousClose")
+        if isinstance(previous,(int,float)) and math.isfinite(previous) and previous>0:
+            result["previousClose"]=previous
         low,high=meta.get("regularMarketDayLow"),meta.get("regularMarketDayHigh")
         if all(isinstance(v,(float,int)) and math.isfinite(v) for v in (low,high)) and 0<low<=price<=high:
             result.update(low=low,high=high)
@@ -114,6 +131,20 @@ class MarketVerseServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
 
+def browser_data(path):
+    """Keep evaluation files and historical forecast outcomes on the server."""
+    if path.name.lower() in {"report.json","exchange-report.json"}:
+        raise FileNotFoundError
+    data=json.loads(path.read_bytes())
+    if "forecasts" in data:
+        last=data["bars"][-1][0] if data.get("bars") else None
+        data["forecasts"]=[row[:4] for row in data["forecasts"] if row[0]==last][-1:]
+    for key in ("archive","accuracy","baseline","brier","testCount","testFrom",
+                "upRate","topRate","topCount"):
+        data.pop(key,None)
+    return json.dumps(data,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+
+
 class Handler(SimpleHTTPRequestHandler):
     def log_request(self,code="-",size="-"):
         if str(code) not in {"200","206","304"}:
@@ -124,6 +155,22 @@ class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         self.remaining=None
         path=Path(self.translate_path(self.path))
+        if path.parent==DATA:
+            try:
+                if path.suffix.lower()!=".json":
+                    raise FileNotFoundError
+                body=browser_data(path)
+            except (OSError,ValueError):
+                self.send_error(404)
+                return None
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            return io.BytesIO(body)
+        if path.is_dir() and path!=DIST:
+            self.send_error(404)
+            return None
         header=self.headers.get("Range","")
         if path.suffix.lower()!=".mp4" or not header or not path.is_file():
             return super().send_head()

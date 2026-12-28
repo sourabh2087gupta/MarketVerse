@@ -1,0 +1,54 @@
+.install-app{border:1px solid #86b4c74a;color:#d9edf4;min-height:44px;gap:8px;padding:0 14px;border-radius:11px;font-size:14px;font-weight:650;background:#071522cc;white-space:nowrap;pointer-events:auto}
+.install-app:hover,.install-app:focus-visible{border-color:var(--mint);color:var(--mint)}
+.intro-actions{display:flex;align-items:center;gap:12px;margin-top:4.6vh}
+.intro-actions .primary{margin:0}
+.intro-actions .install-app{border-radius:32px;min-height:54px;padding:0 20px}
+.install-help{color:#eff7fa;background:linear-gradient(135deg,#102830,#07111b 65%);border:1px solid #92c7db44;border-radius:24px;padding:26px;width:min(410px,91vw);box-shadow:0 20px 100px #000a}
+.install-help::backdrop{background:#01060cbe;backdrop-filter:blur(6px)}
+.install-help button{position:absolute;right:10px;top:10px;width:44px;height:44px}
+.install-help img{border-radius:15px}
+.install-help h2{font:600 25px var(--display);margin:14px 0}
+.install-help p{line-height:1.65;color:#cbdbe3}
+.install-help b{color:var(--mint)}
+.install-help small{display:block;border-top:1px solid var(--stroke);margin-top:18px;padding-top:16px;color:#a8b9c7}
+.intro .top{padding-top:max(2.5vh,env(safe-area-inset-top))}
+.intro .ticker{padding-bottom:env(safe-area-inset-bottom);height:calc(11.7vh + env(safe-area-inset-bottom))}
+.intro .info{bottom:calc(14vh + env(safe-area-inset-bottom))}
+#root .dashboard{padding-bottom:calc(28px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top)}
+@media(max-width:850px){
+  .dashboard header .install-app{padding:0;width:42px;flex:none}
+  .dashboard header .install-app span{display:none}
+  .dashboard input,.dashboard select{font-size:16px}
+}
+@media(max-width:719px){
+  .intro .copy{top:max(13%,calc(env(safe-area-inset-top) + 59px))}
+  .intro-actions{margin-top:2.4vh;gap:8px}
+  .intro .intro-actions .primary{margin:0;gap:9px;padding:13px 16px}
+  .intro-actions .install-app{padding:0 13px;min-height:47px;font-size:13px;gap:6px}
+  .intro .top .intro-search,.intro .top .skip{min-height:40px}
+}
+@media(max-width:560px){
+  #root .dashboard header .search{font-size:0;gap:0;width:40px;min-height:42px;justify-content:center;padding:0}
+  #root .dashboard header .btn{min-height:42px}
+  #root .dashboard header{gap:6px}
+  .dashboard nav a{min-height:44px}
+}
+@media(max-width:359px){
+  .intro .intro-actions .primary{font-size:13px;padding:12px}
+  .intro-actions .install-app{padding:0 10px}
+  .intro-actions .install-app svg{display:none}
+  #root .dashboard header .btn,#root .dashboard header .search,.dashboard header .install-app{width:35px;padding:0}
+  #root .dashboard header{gap:4px}
+}
+@media(orientation:landscape) and (max-height:530px){
+  .intro{min-height:505px}
+  .intro .copy{top:80px;transform:none}
+  .intro .copy h1{font-size:54px;margin:12px 0}
+  .intro .copy p{max-width:360px;font-size:14px}
+  .intro .ticker{min-height:70px}
+  .intro .info{bottom:82px}
+  .intro-actions{margin-top:12px}
+}
+@media(orientation:landscape){
+  #root{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+}

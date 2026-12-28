@@ -84,7 +84,7 @@ def _minute(ticker, minute):
 
 def intraday(ticker):
     with LOCKS[hash(ticker)%len(LOCKS)]:
-        return _minute(ticker, int(time.time()//60))
+        return _minute(ticker, int(time.time()//30))
 
 
 def store(name, data):

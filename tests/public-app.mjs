@@ -1,0 +1,71 @@
+import {chromium,expect} from "@playwright/test"
+import {spawn} from "node:child_process"
+import {createInterface} from "node:readline"
+
+const bundle=process.argv[2]
+const server=bundle?spawn(process.env.PYTHON||"python",["-u","-c",`
+from werkzeug.serving import make_server
+import hosted
+app=hosted.create_app()
+server=make_server("127.0.0.1",0,app,threaded=True)
+print("http://127.0.0.1:%d/"%server.server_port)
+server.serve_forever()`],{cwd:bundle,stdio:["ignore","pipe","inherit"]}):null
+const url=server?await new Promise((resolve,reject)=>{
+  server.on("error",reject)
+  server.on("exit",()=>reject(Error("Server stopped")))
+  createInterface({input:server.stdout}).once("line",resolve)
+}):process.env.BASE_URL
+if(!url)throw Error("Pass a bundle path or set BASE_URL")
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||"chrome",args:["--enable-unsafe-swiftshader"]})
+try{
+  for(const [width,height,device] of [[390,844,"iPhone"],[360,800,"Android"],[1366,820,"Laptop"],[320,640,"Android"],[844,390,"iPhone"]]){
+    const mobile=device!=="Laptop"
+    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",
+      ...(mobile?{userAgent:"Mozilla/5.0 ("+device+") AppleWebKit/605.1.15 Mobile Safari/604.1"}:{})})
+    const errors=[]
+    page.on("pageerror",e=>errors.push(e.message))
+    page.setDefaultTimeout(35000)
+    if(server)await page.route("**/api/quote?*",route=>route.fulfill({json:{
+      price:1226.40,previousClose:1228.80,low:1220.10,high:1237.70,asOf:"2026-12-28T12:29:00+05:30",sessionDate:"2026-12-28"
+    }}))
+    await page.addInitScript(()=>window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();e.stopImmediatePropagation()}))
+    const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:100000})
+    expect(response.status()).toBe(200)
+    await page.waitForSelector(".intro-actions .install-app")
+    const snap=where=>page.screenshot({path:".cache/public-"+where+"-"+width+".png"})
+    await snap("intro")
+    await page.getByRole("button",{name:"Install app"}).click()
+    await expect(page.locator(".install-help")).toContainText(device==="iPhone"?"Safari":device==="Android"?"Chrome":"Edge")
+    await page.getByRole("button",{name:"Close install instructions"}).click()
+    await page.getByText("Enter Dashboard").click()
+    await page.waitForSelector(".chart canvas")
+    if(server){
+      await expect(page.locator(".quote-panel .price")).toContainText("₹1,226.40")
+      await expect(page.locator(".quote-panel .price em")).toHaveText("-0.20%")
+      await expect(page.locator(".latestQuote")).toContainText("Previous close ₹1,228.80")
+    }
+    await snap("dashboard")
+    await expect(page.locator("main")).not.toContainText(/Track record/i)
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
+    console.log(device,width,"overflow",overflow,"errors",errors)
+    expect(overflow).toBeLessThanOrEqual(1)
+    expect(errors).toEqual([])
+    if(!mobile){
+      const session=await page.context().newCDPSession(page)
+      await session.send("Page.enable")
+      const result=await session.send("Page.getAppManifest")
+      expect(result.errors.filter(e=>e.critical)).toEqual([])
+      expect(JSON.parse(result.data).display).toBe("standalone")
+      await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+      const checks=await session.send("Page.getInstallabilityErrors")
+      console.log("Installation checks",checks.installabilityErrors)
+      await page.context().setOffline(true)
+      await page.reload({waitUntil:"domcontentloaded"})
+      await expect(page.locator("h1")).toContainText("offline")
+    }
+    await page.close()
+  }
+}finally{
+  await browser.close()
+  server?.kill()
+}

@@ -36,7 +36,7 @@ function DayChart({bars,comp,line,symbols,intraday}){
       finally{busy=false}
     }
     refresh()
-    const timer=setInterval(refresh,60000)
+    const timer=setInterval(refresh,30000)
     document.addEventListener("visibilitychange",refresh)
     return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}
   },[intraday,keys])

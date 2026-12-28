@@ -4,6 +4,7 @@ import {fmt,pct,day,useData} from "./common"
 import {averages} from "./priceHistory"
 import {PriceChart} from "./Session"
 import {Ranges} from "./Charts"
+import Quote from "./Quote"
 import {screen,groupListings} from "./trends"
 import "./trends.css"
 
@@ -22,9 +23,9 @@ function Preview({stock:s,close,unit,intraday}){
       <button aria-label="Close chart" onClick={()=>dialog.current.close()}><X size={22}/></button>
     </div>
     <p>{s.name}{data&&" · History from "+day(data.bars[0][0])}</p>
-    <Ranges range={range} set={setRange}/>
+    <Quote stock={s} unit={unit} enabled={!!intraday} bars={data?.bars}><Ranges range={range} set={setRange}/></Quote>
     {error?<p>Chart unavailable.</p>:data?
-      <PriceChart setRange={setRange} intraday={intraday} bars={data.bars} unit={unit} range={range} symbol={s.symbol}/>:<p>Loading prices…</p>}
+      <PriceChart setRange={setRange} intraday={intraday} bars={data.bars} unit={unit} range={range} symbol={unit==="$"?"US:"+s.symbol:s.symbol}/>:<p>Loading prices…</p>}
   </dialog>
 }
 
@@ -77,7 +78,7 @@ export default function TrendRadar({data,open,intraday}){
       <div className="ranges">{[["india","India"],["us","US-listed sample"]].map(([key,label])=>
         <button key={key} aria-pressed={key===region} className={key===region?"chosen":""} onClick={()=>change(key)}>{label}</button>)}</div>
     </div>
-    <p>Shares that closed above their 10, 20, 50 and 200-day simple moving averages.</p>
+    <p>Shares above all four daily averages at the {day(date)} close. Prediction estimates the chance of a higher close next session. Prices can fall even at a high probability.</p>
     <div className="subhead rankfilters">
       <div className="sizes">
         {!us&&["","NSE","BSE","SME"].map(v=><button key={v} aria-pressed={v===filter} className={v===filter?"active":""}
@@ -88,7 +89,7 @@ export default function TrendRadar({data,open,intraday}){
     </div>
     {us&&!sample?<p role="status">{sampleError?"US prices are unavailable.":"Loading US prices…"}</p>:!stocks.some(s=>s.sma)?
       <p role="status">This snapshot has no moving averages. Refresh the market data to calculate them.</p>:<>
-      {selected&&<Preview intraday={!us&&intraday} stock={selected} unit={unit} close={()=>preview(null)}/>}
+      {selected&&<Preview intraday={intraday} stock={selected} unit={unit} close={()=>preview(null)}/>}
       <div className="trend-breadth" aria-label="Eligible listings above each average">
         {averages.map(({days,color},i)=>{
           const portion=eligible?100*above[i]/eligible:0
@@ -114,7 +115,7 @@ export default function TrendRadar({data,open,intraday}){
           <p>Each average includes the closing session shown above. The optional order filter also requires the 10-day average to exceed the 20-day, the 20-day to exceed the 50-day and the 50-day to exceed the 200-day. The four counts above the list measure eligible exchange listings before the order filter. The list groups matches with the same ISIN, showing NSE first when both qualify. Trading gaps and unadjusted BSE or SME prices can distort comparisons.</p>
           {model&&model.asOf===date&&<><p>{fmt(model.records,0)} daily records from {day(model.firstInput)} through {day(date)}. Charts are available for {fmt(model.charts,0)} of {fmt(model.total,0)} listings. {fmt(model.since2000,0)} histories reach 2000. Listing dates and gaps affect coverage.</p>
           <p>Trend Radar averages two models, logistic regression and gradient boosting. They use past returns, distance from each moving average, volatility and trading gaps. The final fit used {fmt(model.trainCount,0)} examples. The separate Next session tab uses a shorter history.</p>
-          <p>On {fmt(model.testCount,0)} held-out outcomes from the last 90 sessions the average squared probability error was {fmt(model.brier,5)}. A constant historical rate scored {fmt(model.baseline,5)}. Lower is better. Predictions can be wrong.</p></>}
+          <p>Predictions can be wrong.</p></>}
         </details>
       </section>
     </>}

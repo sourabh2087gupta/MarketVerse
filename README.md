@@ -35,9 +35,19 @@ In the VS Code PowerShell terminal run `python serve.py` or double-click **Start
 - The 52-week bar locates the displayed close between the lowest low and highest high in the trailing 364 calendar days. Short histories show the available range. Under **Price**, the pros and cons summarize price changes over up to 20 close-to-close intervals and the gap from the 50-session average. They use only the prices revealed in a replay.
 - Use **Compare** beside the chart to select a second listing. **1W** spans seven calendar days back from the newest selected close. Returns use the first and last shared dates in the selected period. Fewer than two shared dates produces a message instead of a misleading comparison.
 - In **Time machine**, choose an earlier date. The chart ends on the selected session. **Play** reveals five closes. **Latest** returns to the newest session.
-- On a share page, select **View track record** below the price range for calibration, misses and the baseline comparison. **Present** starts a guided tour. Escape exits.
+- **Present** starts a guided tour. Escape exits.
 
 ## Open on your phone
+
+### Public web app
+
+Open [MarketVerse](https://marketverse-phone.onrender.com/) directly without signing in. Select **Install app** for Android and desktop installation options. On iPhone or iPad, use **Share → Add to Home Screen** in Safari. The standalone app opens the dashboard. It needs internet access for data. Watchlists and logo choices stay in the current browser or app. The hosted version runs independently of the PC. A sleeping free service can take time to wake. Open a share to see the latest available quote in IST, daily range and percentage change from the provider’s previous close when available. Select **1D** for five-minute bars. Both check once a minute while visible and can be delayed or unavailable. Daily charts, rankings and estimates are dated snapshots. A new quote does not retrain the model.
+
+The deployment uses a separate branch with encrypted files. Keep `SNAPSHOT_KEY` outside Git. It protects the archive in the repository. The deployed charts, prices and estimates are available to any visitor. The build runs `pip install -r requirements.txt && python phone_release.py unpack`. Start with `gunicorn --chdir app --workers 1 --threads 6 --timeout 60 --bind 0.0.0.0:$PORT 'hosted:create_app()'`. The health check path is `/health`.
+
+To prepare an updated snapshot, first refresh the local data and production build. Install Flask and cryptography in the local Python environment. Run `python phone_bundle.py`, then `python tests/phone_host.py <bundle-directory>` and `python phone_release.py seal <bundle-directory>`. The last step creates a new snapshot key. Only the resulting **release** subdirectory belongs on the deployment branch. Update the host snapshot key together with the new release. For a UI-only update, run `node tools/phone-ui.mjs <release-directory>/public-app` and commit the updated public-app directory on the deployment branch. Never expose the development server, raw data folder, or Vite preview online.
+
+### Local Wi-Fi version
 
 Connect both devices to the same trusted home Wi-Fi. Double-click **Start MarketVerse on Phone.cmd** on Windows or run `python phone.py` in the VS Code terminal. Scan the QR code on the PC with the phone camera. Keep the PC awake and the launcher running. Closing the launcher stops access and the next launch creates a fresh link.
 
@@ -47,7 +57,7 @@ The phone link works over local HTTP. Keep the QR code private and avoid shared 
 
 Index histories refresh hourly through the local server’s update checks. Run `python -m pipeline.benchmarks` to rebuild them separately. Daily index records may still be forming during market hours. Only the historical snapshots are available in static builds.
 
-The local server queries Yahoo Finance for the selected Indian share when you open it and every minute while the tab is visible. The displayed timestamp is the feed timestamp in IST. Reopening the tab checks again. Public quotes can be delayed or unavailable. A quote is separate from the stored closing candle and never enters the model mid-session.
+The website and installed app check Yahoo Finance every 15 seconds while a share page or Trend Radar preview is visible. The headline shows the latest available quote with its timestamp in IST and change against the provider's previous close. An unavailable or older feed falls back to a labelled saved close. The 1D chart checks for five-minute candles every 30 seconds. Feed timestamps can lag, particularly for infrequently traded shares. Only completed daily observations enter the models.
 
 The server checks for newly closed sessions at startup and every 15 minutes. The Windows Task Scheduler entry **Orbit Market Close Refresh** on this PC also runs `.venv\\Scripts\\pythonw.exe -m pipeline.refresh` at 04:15, 16:30 and 19:30 IST. The account must be signed in, the computer available and the network connected. Checks require new published sessions before a full refresh, so they can also run on holidays. You can disable that task in Task Scheduler. Moving the project requires updating the task’s working directory and executable path.
 
@@ -87,7 +97,9 @@ After the first setup, run `pnpm dev` for frontend development or `pnpm build` t
 - `--offline` rebuilds from local raw responses in `.cache`. Raw histories are cached for 30 minutes. The first online run needs access to NSE and Yahoo.
 - The default pipeline includes EQ, BE and BZ from EQUITY_L.csv plus both SME directories and BSE equities. `--nifty-only` builds a smaller index. The skyline always uses the Nifty 50. Group filters use Nifty 100, Midcap 150, Smallcap 250 and Microcap 250 memberships. Other NSE contains shares outside those lists. The sector map only shows stocks with a close on the most recent Nifty date.
 - The search directory includes shares even when pricing is missing. Missing charts are marked unavailable. Each share shows its own last close date. The model requires 61 consecutive valid sessions and valid market and volume inputs.
-- The private GitHub Actions workflow in `.github/workflows/refresh.yml` supports manual runs. Set the Actions repository variable `DAILY_REFRESH` to `true` for weekday runs at 12:30 UTC (18:00 IST). This uses GitHub Actions minutes. Successful runs provide a one-day download of the data. Extract into `public/data` and rebuild to use it locally. The local server and Windows scheduled task work independently.
+- The [public web app](https://marketverse-phone.onrender.com/) and installed PWA share one deployment. [GitHub Actions](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml) checks on weekdays at 13:33 and 22:37 UTC, with a 02:17 UTC follow-up Tuesday through Saturday. The schedule and manual runs work independently of the PC. Timing depends on runner availability, provider access and included plan quotas.
+- The `marketverse-daily` branch contains a fixed roster and compact histories from `python -m pipeline.cloud_seed <bundle>/dist/data <daily-checkout>`. New Indian sessions require both exchange reports. New Indian prices use unadjusted trade files, so corporate actions can cause discontinuities. US bars and benchmarks come from Yahoo Finance. For each new session the job retrains the next-session and radar models. Indian five-session probabilities use logistic regression on a subsample of completed observations from the latest 420 sessions. Trading gaps and missing data can exclude a listing.
+- Render builds only the public changes with `tools/build_feed.py`. The website verifies each archive before applying chart updates. Check `/api/status` for the last successful dates, source retries and feed errors. The free web service can sleep. The next visit loads the latest available release. Refreshing the website also updates the installed PWA. For interface changes, run `node tools/phone-ui.mjs <phone-checkout>/public-app` and deploy the updated `marketverse-phone` branch. Never commit local keys or login files.
 - A local refresh also writes batched prices and features under `.cache/parts/` and queries it with DuckDB. The frontend loads one file per selected share. Reload after refreshing.
 
 ## Model and checks
@@ -96,11 +108,10 @@ The five-session model estimates whether the close five Nifty sessions later exc
 
 The full-universe build trains on every 16th exchange session for each symbol, staggered by roster position to limit memory and repeated observations. It evaluates every eligible test session. The smaller Nifty build trains on all eligible rows. Each January and July, an expanding training window ends six sessions before the first test session. The next five sessions are excluded as training anchors. Scaling and fitting use the training rows only. One pooled logistic model supplies the displayed probabilities and its three largest signed contributions. LightGBM, the training majority and the last five-day trend are evaluated alongside it. Daily risk uses the trailing 20-session standard deviation. It is a descriptive measure.
 
-Use **View track record** on a share page for the current run. The report includes precision, ROC-AUC, Brier score and probability calibration.
 
 Historical results are simulations from today's adjusted history and roster. Overlapping targets, later vendor corrections and missing delisted shares limit interpretation. Historical charts can contain revised absolute price levels. Each successful run saves its latest estimate separately in the share's archive. The first saved estimate for a date is preserved on refresh.
 
-**For learning only, not investment advice.** The included market data is for personal research. Keep it private and obtain redistribution rights before publishing.
+**For learning only, not investment advice.** Check redistribution rights with the provider before sharing market data. Keep raw research files and evaluation results private.
 
 ## Verification
 

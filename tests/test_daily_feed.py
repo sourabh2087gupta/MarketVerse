@@ -1,0 +1,58 @@
+import gzip
+import json
+import tempfile
+import unittest
+from datetime import datetime,timezone
+from pathlib import Path
+from unittest.mock import patch,MagicMock
+
+from daily_feed import DailyFeed
+from pipeline.cloud import cutoff,save
+from tools.build_feed import build
+
+
+class DailyUpdateTests(unittest.TestCase):
+    def test_session_boundaries(self):
+        utc=datetime(2026,12,28,10,29,tzinfo=timezone.utc)
+        self.assertEqual(cutoff(utc,"India"),"2026-12-27")
+        self.assertEqual(cutoff(utc.replace(minute=30),"India"),"2026-12-28")
+        self.assertEqual(cutoff(utc.replace(hour=21),"Global"),"2026-12-27")
+        self.assertEqual(cutoff(utc.replace(hour=22),"Global"),"2026-12-28")
+
+    def test_package_and_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            output=root/"output"
+            day="2026-12-28"
+            row=[day,100,110,99,102,900]
+            old=["2026-12-24",98,101,98,100,850]
+            name="SME-TEST.json"
+            save(root/(name+".gz"),dict(bars=[old],forecasts=[[old[0],.5,1,[]]]))
+            save(output/"history/india-2026-12-28.gz",{name:row})
+            save(output/"latest/forecasts.json.gz",{name:[[day,.51,1,[]]]})
+            save(output/"latest/index.json.gz",dict(asOf=day))
+            (output/"status.json").write_text(json.dumps(dict(india=day,us=old[0])))
+            build(root)
+            info=json.loads((root/"site/manifest.json").read_bytes())
+            payload=(root/"site"/(info["sha256"]+".zip")).read_bytes()
+            feed=DailyFeed(root)
+            with patch("daily_feed.requests.get") as get:
+                response=MagicMock()
+                response.json.return_value=info
+                response.__enter__.return_value.iter_content.return_value=[payload]
+                get.return_value=response
+                feed.refresh()
+                self.assertFalse(feed.failed)
+                self.assertEqual(json.loads(feed.read("index.json"))["asOf"],day)
+                self.assertIsNone(feed.read("missing.json"))
+                self.assertIsNone(feed.read("forecasts.json"))
+                chart=json.loads(feed.read(name))
+                self.assertEqual(chart["bars"],[old,row])
+                self.assertEqual(chart["forecasts"],[[day,.51,1,[]]])
+                self.assertEqual(chart["featureVersion"],2)
+                response.json.return_value=dict(info,sha256="0"*64)
+                feed.refresh()
+                self.assertTrue(feed.failed)
+                self.assertEqual(json.loads(feed.read(name)),chart)
+            feed.archive.close()
+            feed.file.close()
