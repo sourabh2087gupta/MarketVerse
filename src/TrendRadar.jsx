@@ -6,6 +6,7 @@ import {PriceChart} from "./Session"
 import {Ranges} from "./Charts"
 import Quote,{useQuote} from "./Quote"
 import {screen,groupListings} from "./trends"
+import {RadarResults} from "./Tracker.jsx"
 import "./trends.css"
 
 const chance=p=>Number.isFinite(p)?fmt(100*p,1)+"%":"—"
@@ -52,6 +53,7 @@ function Match({id,rows,current,choose,open,preview}){
 }
 
 export default function TrendRadar({data,open,intraday}){
+  const [tracking,track]=useState(false)
   const [region,setRegion]=useState("india"),[filter,filterBy]=useState("")
   const [ordered,order]=useState(false),[query,search]=useState(""),[limit,more]=useState(size)
   const {data:model,error}=useData("radar-"+region+".json")
@@ -79,6 +81,11 @@ export default function TrendRadar({data,open,intraday}){
       <div className="ranges">{[["india","India"],["us","US-listed sample"]].map(([key,label])=>
         <button key={key} aria-pressed={key===region} className={key===region?"chosen":""} onClick={()=>change(key)}>{label}</button>)}</div>
     </div>
+    <div className="ranges radar-modes" role="group" aria-label="Trend Radar view">
+      <button className={!tracking?"chosen":""} aria-pressed={!tracking} onClick={()=>track(false)}>Current matches</button>
+      <button className={tracking?"chosen":""} aria-pressed={tracking} onClick={()=>track(true)}>Forecast Tracker</button>
+    </div>
+    {tracking?(us&&!sample?<p>{sampleError?"US prices unavailable.":"Loading US prices…"}</p>:<RadarResults key={region} {...{region,stocks,open}}/>):<>
     <p>Shares above all four daily averages at the {day(date)} close. Prediction estimates the chance of a higher close next session. Prices can fall even at a high probability.</p>
     <div className="subhead rankfilters">
       <div className="sizes">
@@ -119,6 +126,7 @@ export default function TrendRadar({data,open,intraday}){
           <p>Predictions can be wrong.</p></>}
         </details>
       </section>
+    </>}
     </>}
   </div>
 }

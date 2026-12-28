@@ -1,4 +1,28 @@
 .watch-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.watch-title,.list-tools,.watch-actions{display:flex;align-items:center;gap:9px}
+.watch-heading{margin-bottom:10px}
+.watch-plus{width:40px;height:40px;border:1px solid #53efc745;background:#103631;color:var(--mint);border-radius:12px}
+.watch-plus:hover{background:#195047}
+.list-tools{min-width:0;flex-wrap:wrap;gap:7px}
+.list-tools label{position:relative;min-width:0;flex:1}
+.list-tools label svg{pointer-events:none;position:absolute;right:12px;top:13px;color:var(--mint)}
+.list-tools select{appearance:none;background:#0b1b28;border-radius:10px;padding:0 34px 0 13px;border:1px solid #53efc74d;font-weight:650;height:42px;width:235px;text-overflow:ellipsis;cursor:pointer}
+.list-tools .btn{padding:10px;font-size:13px;height:42px}
+.watch-grid h3{overflow-wrap:anywhere;min-width:0;max-width:100%}
+.watch-grid h3 svg{flex:none}
+.dashboard .watch-editor{width:min(430px,94vw);top:18%;padding:22px;background:#0b1824}
+.watch-editor form{display:grid;gap:14px;overflow-wrap:anywhere}
+.watch-editor input{width:100%;margin-top:6px;font-size:16px}
+.watch-editor .sizes{display:flex;flex-wrap:wrap;gap:6px}
+.watch-actions{justify-content:end;margin-top:6px}
+@media(max-width:790px){
+  .list-tools,.list-tools select{width:100%}
+  .list-tools .btn{padding:8px;gap:4px}
+  .list-tools label{flex-basis:112px}
+}
+@media(max-width:360px){
+  .list-tools label{flex-basis:100%}
+}
 .watch-grid h3 svg,.pin[aria-pressed=true],.pin:hover{color:#ffce70}
 .pin{width:36px;height:36px;flex:none;border-radius:10px;color:#9fb6ca}
 .pin:hover,.pin[aria-pressed=true]{background:#ffce7014}

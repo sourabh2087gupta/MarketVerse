@@ -1,0 +1,21 @@
+import assert from "node:assert/strict"
+import {readLists,updateLists,listKey} from "../src/watchlists.js"
+
+const store=new Map([["orbit.watchlist.v1",'["RELIANCE","INFY","INFY"]']])
+Object.defineProperty(globalThis,"localStorage",{value:{getItem:key=>store.get(key)}})
+const old=readLists()
+assert.deepEqual(old.lists[0].symbols,["RELIANCE","INFY"])
+let state=updateLists(old,"create"," Large cap ")
+assert.equal(state.active,1)
+assert.equal(updateLists(state,"create","large CAP"),state)
+state=updateLists(state,"toggle","INFY")
+state=updateLists(state,"rename","Core")
+store.set(listKey,JSON.stringify(state))
+assert.deepEqual(readLists(),state)
+assert.deepEqual(state.lists[1].symbols,["INFY"])
+assert.equal(updateLists(state,"rename","My watchlist"),state)
+assert.equal(updateLists(state,"create","  "),state)
+assert.deepEqual(updateLists(state,"remove"),old)
+assert.equal(updateLists(old,"remove"),old)
+assert.deepEqual(updateLists(state,"switch",0).lists[0],old.lists[0])
+console.log("Watchlist migration, selection, validation and independent membership passed")

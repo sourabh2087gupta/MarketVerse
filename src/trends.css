@@ -1,3 +1,6 @@
+.radar-modes{width:fit-content;padding:4px;border-radius:12px;background:#071420e8;border:1px solid var(--stroke);margin:16px 0}
+.radar-modes button{padding:10px 14px}
+.radar .tracker .tr-tools input{padding:0}
 .radar .rankfilters{margin:18px 0}
 .radar input{padding:10px 12px;border-radius:9px}
 .trend-breadth{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}

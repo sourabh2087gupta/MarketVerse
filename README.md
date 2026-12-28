@@ -12,6 +12,14 @@ Edit source on `main`. Render serves the web app and installed PWA from `marketv
 
 The tracker compares each listing’s open and close on the two latest completed benchmark dates. An absent trade stays blank. Each model version’s first snapshot is archived separately. The tracker uses the newest version recorded before the next regular open. Intraday scenarios cannot replace it. All estimates compares the most likely of Up, Flat or Down to the actual outcome. Older forecasts supplied only Up probabilities, so they use a 50% cutoff for Up versus flat or lower. The separate 55% view grades only stronger directional calls. One session is too short to establish reliability.
 
+### Trend Radar results
+
+Select **Trend Radar → Forecast Tracker** to compare the previous screen with the next close. The tracker preserves which listings were above all four averages at the time of the forecast. Ordered SMAs narrows the original screen to 10 > 20 > 50 > 200. Each exchange listing counts separately. The Radar model estimates the chance of a higher close. The tracker classifies 50% or more as Up and the rest as Flat or lower. A missing price or forecast is ungraded.
+
+### Named watchlists
+
+The **+** beside Watchlist opens the share directory. Use the dropdown to switch lists or create one. The star on a chart or market mover changes membership in the active list. Suggested names start empty. Saved lists stay in the current browser on this device, and earlier stars carry over into My watchlist.
+
 ## First run after cloning
 
 Use Python 3.12, curl, Node 22.12+ and pnpm 11. Source and the original background videos are included. Generated market data stays outside Git. From PowerShell in the project folder, run the following once. The first full download and historical calculations can take a while.

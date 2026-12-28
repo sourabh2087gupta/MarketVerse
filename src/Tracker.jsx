@@ -30,8 +30,8 @@ function Score({rows,report,all}){
       <small>{fmt(rows.length-total,0)} ungraded · {fmt(rows.length,0)} listings</small>
     </div>
     <div className="tr-notes">
-      <b>{!report.recordedAt?"No eligible forecast saved":legacy?"Earlier model · Up estimates only":"Saved before the session"}</b>
-      <p>{!report.recordedAt?"Grading starts when a forecast saved before the open has a matching close.":
+      <b>{report.isRadar?"Trend Radar · Chance of a higher close":!report.recordedAt?"No eligible forecast saved":legacy?"Earlier model · Up estimates only":"Saved before the session"}</b>
+      <p>{report.isRadar?"A 50% or higher estimate counts as Up. Lower estimates count as Flat or lower. Each exchange listing is checked separately.":!report.recordedAt?"Grading starts when a forecast saved before the open has a matching close.":
         all?(legacy?"Each saved estimate is scored as Up at 50% or above, otherwise Flat or lower.":"Each saved estimate is scored by its most likely outcome — Up, Flat or Down.") :
         (legacy?"Only estimates of at least 55% Up count.":"Up or Down requires at least 55%.")} Both closes are required.</p>
       {coverage>0&&<p>{all&&legacy?"Always choosing flat or lower scored "+rate(coverage-higher,coverage)+". ":""}One session cannot establish reliability.</p>}
@@ -39,7 +39,7 @@ function Score({rows,report,all}){
   </section>
 }
 
-function Row({row:r,us,open}){
+function Row({row:r,us,open,radar}){
   const s=r.stock
   const label=<><b>{s.ticker||s.symbol}</b> <small>{us?"US":s.exchange||"NSE"}</small></>
   const verdict=r.result==="Correct"?"green":r.result==="Incorrect"?"red":""
@@ -48,7 +48,7 @@ function Row({row:r,us,open}){
     {[r.prior,r.latest].map((pair,i)=><td key={i} data-label={i?"Latest close":"Prior close"}>
       <b>{price(pair?.[1])}</b><small>Open {price(pair?.[0])}</small></td>)}
     <td data-label="Prediction">{r.prediction}
-      {Number.isFinite(r.up)&&<small>{r.prediction==="Uncertain"?"Up ":""}{rate(r.probability,1)}</small>}</td>
+      {Number.isFinite(r.up)&&<small>{radar||r.prediction==="Uncertain"?"Up ":""}{rate(radar?r.up:r.probability,1)}</small>}</td>
     <td data-label="Actual" className={r.move?tone(r.move):""}>{r.actual}
       {r.move!==null&&<small>{pct(r.move)}</small>}</td>
     <td data-label="Result"><span className={"tr-badge "+verdict}>
@@ -69,7 +69,7 @@ function Results({report,stocks,markets,open,us}){
   const change=set=>e=>{set(e.target.value);go(0)}
   return <>
     <p className="tr-period">Latest close <b>{day(report.latest)}</b> · Prior close <b>{day(report.prior)}</b> · {us?"USD":"INR"}</p>
-    <div className="tr-markets">{Object.entries(report.indices).map(([id,values])=>{
+    {!report.isRadar&&<><div className="tr-markets">{Object.entries(report.indices).map(([id,values])=>{
       const market=markets.find(m=>m.symbol===id)
       return market&&<Market key={id} {...{market,values,open}}/>
     })}</div>
@@ -77,6 +77,7 @@ function Results({report,stocks,markets,open,us}){
       {[true,false].map(mode=><button key={String(mode)} aria-pressed={mode===all} className={mode===all?"chosen":""}
         onClick={()=>{setAll(mode);choose(filters[0]);go(0)}}>{mode?"All estimates":"55%+ calls"}</button>)}
     </div>
+    </>}
     <Score {...{rows,report,all}}/>
     <section className="tr-list">
       <div className="subhead">
@@ -88,12 +89,39 @@ function Results({report,stocks,markets,open,us}){
         </div>
       </div>
       <table><thead><tr><th>Share</th><th>Prior close<small>{day(report.prior)}</small></th><th>Latest close<small>{day(report.latest)}</small></th><th>Prediction</th><th>Actual</th><th>Result</th></tr></thead>
-        <tbody>{filtered.slice(start,start+size).map(row=><Row key={row.stock.symbol} {...{row,us,open}}/>)}</tbody></table>
+        <tbody>{filtered.slice(start,start+size).map(row=><Row key={row.stock.symbol} radar={report.isRadar} {...{row,us,open}}/>)}</tbody></table>
       {!filtered.length&&<p>No matching shares. Try another result or search.</p>}
       <div className="tr-pages"><span aria-live="polite">{filtered.length?fmt(start+1,0)+"–"+fmt(Math.min(filtered.length,start+size),0)+" of ":""}{fmt(filtered.length,0)} shares</span>
         <button disabled={!page} onClick={()=>go(page-1)}>Previous</button><button disabled={start+size>=filtered.length} onClick={()=>go(page+1)}>Next</button></div>
     </section>
   </>
+}
+
+export function RadarResults({region,stocks,open}){
+  const {data,error}=useData("tracker-"+region+".json")
+  const [ordered,setOrdered]=useState(false)
+  const report=useMemo(()=>{
+    if(!data?.radar?.rows||data.radar.asOf!==data.prior)return null
+    const rows={}
+    for(const [symbol,[up,aligned]] of Object.entries(data.radar.rows)){
+      if(ordered&&!aligned)continue
+      const [prior,latest]=data.rows[symbol]||[]
+      rows[symbol]=[prior,latest,[up,null]]
+    }
+    return {...data,rows,isRadar:true,version:1,recordedAt:data.radar.recordedAt}
+  },[data,ordered])
+  if(error)return <ErrorBox/>
+  if(!data)return <p>Loading Radar results…</p>
+  if(!report)return <section><h3>Waiting for the next close</h3><p>No Trend Radar screen was saved before the {day(data.latest)} session. Results appear after a saved forecast has a matching session.</p></section>
+  return <div className="tracker">
+    <div className="subhead">
+      <h3>Trend Radar results</h3>
+      <div className="ranges">{["All matches","Ordered SMAs"].map((label,i)=>
+        <button key={label} className={ordered===!!i?"chosen":""} aria-pressed={ordered===!!i} onClick={()=>setOrdered(!!i)}>{label}</button>)}</div>
+    </div>
+    <p>Shares above all four averages at the prior close, including those that later fell below. Ordered SMAs require 10 &gt; 20 &gt; 50 &gt; 200.</p>
+    <Results key={String(ordered)} {...{report,stocks,open}} us={region==="us"}/>
+  </div>
 }
 
 export default function Tracker({stocks,markets,open}){

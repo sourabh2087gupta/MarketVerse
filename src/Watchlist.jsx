@@ -1,36 +1,80 @@
-import {useEffect,useState,useMemo} from "react"
-import {Star,Plus,TrendingUp,TrendingDown} from "lucide-react"
+import {useEffect,useState,useMemo,useRef} from "react"
+import {Star,Plus,TrendingUp,TrendingDown,ChevronDown,Pencil,Trash2,X} from "lucide-react"
 import {day,fmt,pct,tone} from "./common"
+import {listKey,readLists,updateLists} from "./watchlists.js"
 import "./watchlist.css"
 
-const key="orbit.watchlist.v1"
-function read(){
-  try{
-    const saved=JSON.parse(localStorage.getItem(key))
-    if(Array.isArray(saved))return [...new Set(saved.filter(s=>typeof s==="string"))]
-  }catch{}
-  return []
-}
 export function useWatchlist(){
-  const [symbols,set]=useState(read)
+  const [state,set]=useState(readLists)
   const [temporary,warn]=useState(false)
   useEffect(()=>{
-    const sync=e=>{if(!e.key||e.key===key)set(read())}
+    const sync=e=>{if(!e.key||e.key===listKey){set(readLists());warn(false)}}
     window.addEventListener("storage",sync)
     return ()=>window.removeEventListener("storage",sync)
   },[])
-  function toggle(symbol){
-    const next=symbols.includes(symbol)?symbols.filter(s=>s!==symbol):[symbol,...symbols]
+  function change(type,value){
+    const next=updateLists(state,type,value)
+    if(next===state)return false
     set(next)
-    try{localStorage.setItem(key,JSON.stringify(next));warn(false)}catch{warn(true)}
+    try{localStorage.setItem(listKey,JSON.stringify(next));warn(false)}catch{warn(true)}
+    return true
   }
-  return {symbols,toggle,temporary}
+  return {...state,...state.lists[state.active],toggle:symbol=>change("toggle",symbol),change,temporary}
+}
+
+const presets=["Large cap","Mid cap","Small cap","SME","Dividend stocks","Breakouts"]
+function ListEditor({watch,mode,close}){
+  const ref=useRef()
+  const [name,set]=useState(mode==="rename"?watch.name:"")
+  const [error,warn]=useState(false)
+  const remove=mode==="remove"
+  useEffect(()=>{ref.current.showModal()},[])
+  function save(e){
+    e.preventDefault()
+    if(watch.change(mode,name))close()
+    else warn(true)
+  }
+  return <dialog className="watch-editor" ref={ref} aria-labelledby="editor-title" onCancel={close}>
+    <form onSubmit={save}>
+      <div className="subhead"><h3 id="editor-title">{remove?"Delete watchlist?":mode==="rename"?"Rename watchlist":"New watchlist"}</h3>
+        <button type="button" aria-label="Close editor" onClick={close}><X size={20}/></button></div>
+      {remove?<p>Delete “{watch.name}” and its {watch.symbols.length} saved listings? Your other lists will stay as they are.</p>:<>
+        <label>Watchlist name<input autoFocus value={name} onChange={e=>{set(e.target.value);warn(false)}} maxLength={40} placeholder="Enter a name" required/></label>
+        {error&&<span className="red" role="alert">Enter a unique watchlist name.</span>}
+        {mode==="create"&&<><small>Suggested names · Start empty and add your own shares.</small><div className="sizes">
+          {presets.filter(p=>!watch.lists.some(l=>l.name.toLowerCase()===p.toLowerCase())).map(p=>
+            <button type="button" key={p} className={name===p?"active":""} onClick={()=>{set(p);warn(false)}}>{p}</button>)}
+        </div></>}
+      </>}
+      <div className="watch-actions"><button type="button" className="btn" onClick={close}>Cancel</button>
+        <button type="submit" className={remove?"btn red":"primary"}>{remove?"Delete list":mode==="rename"?"Save name":"Create list"}</button></div>
+    </form>
+  </dialog>
+}
+
+function WatchHeading({watch,add}){
+  const [editor,edit]=useState(null)
+  const close=()=>edit(null)
+  useEffect(()=>{edit(null)},[watch.active,watch.name])
+  return <div className="subhead watch-heading">
+    <div className="watch-title"><button className="watch-plus" aria-label="Add listing" title={"Add a share to "+watch.name} onClick={add}><Plus size={23}/></button><h1>Watchlist</h1></div>
+    <div className="list-tools">
+      <label><select aria-label="Active watchlist" value={watch.active} onChange={e=>e.target.value==="new"?edit("create"):watch.change("switch",Number(e.target.value))}>
+        {watch.lists.map((l,i)=><option key={i} value={i}>{l.name} ({l.symbols.length})</option>)}
+        <option value="new">＋ New watchlist</option>
+      </select><ChevronDown size={16}/></label>
+      <button className="btn" title="Rename watchlist" aria-label="Rename watchlist" onClick={()=>edit("rename")}><Pencil size={16}/></button>
+      {watch.lists.length>1&&<button className="btn" title="Delete watchlist" aria-label="Delete watchlist" onClick={()=>edit("remove")}><Trash2 size={16}/></button>}
+      <button className="btn green" onClick={()=>edit("create")}><Plus size={16}/>New list</button>
+    </div>
+    {editor&&<ListEditor mode={editor} watch={watch} close={close}/>}
+  </div>
 }
 
 export function Pin({symbol,watch}){
   const pinned=watch.symbols.includes(symbol)
   const label=pinned?"Remove "+symbol+" from watchlist":"Add "+symbol+" to watchlist"
-  return <button className="pin" aria-label={label} aria-pressed={pinned} title={label} onClick={()=>watch.toggle(symbol)}>
+  return <button className="pin" aria-label={label} aria-pressed={pinned} title={label+" · "+watch.name} onClick={()=>watch.toggle(symbol)}>
     <Star size={18} fill={pinned?"currentColor":"none"}/>
   </button>
 }
@@ -67,14 +111,14 @@ export default function Watchlist({data,watch,open,add}){
   const movers=direction===1?current.filter(s=>s.move>0).slice(0,8):current.filter(s=>s.move<0).slice(-8).reverse()
   const row=s=><Listing key={s.symbol} stock={s} watch={watch} open={open} asOf={data.asOf}/>
   return <>
-    <div className="subhead"><h1>Watchlist</h1><button className="btn" onClick={add}><Plus size={16}/>Add listing</button></div>
-    <p>{watch.temporary?"Storage unavailable. Changes last until you reload.":"Saved in this browser."} Prices reflect each listing’s last recorded close.</p>
+    <WatchHeading watch={watch} add={add}/>
+    <p>{watch.temporary?"Storage unavailable. Changes last until you reload.":"Stars update the selected list in this browser."} Prices reflect each listing’s last recorded close.</p>
     <div className="watch-grid">
       <section>
-        <div className="subhead"><h3><Star size={18}/>Saved listings</h3><small>{watch.symbols.length} saved</small></div>
+        <div className="subhead"><h3><Star size={18}/>{watch.name}</h3><small>{watch.symbols.length} saved</small></div>
         {watch.symbols.length?watch.symbols.map(symbol=>row(index.get(symbol)||{symbol,missing:true,name:"Outside the current directory"})):
           <div className="empty-watch"><Star size={32}/><h3>Keep your shares together</h3>
-            <p>Star a listing on its chart or in Market movers to find it here.</p>
+            <p>Use + beside Watchlist or star a listing on its chart to add it to this list.</p>
             <button className="btn" onClick={add}>Search the directory</button></div>}
       </section>
       <section>

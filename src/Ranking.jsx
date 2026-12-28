@@ -74,7 +74,7 @@ export default function Ranking({stocks,open,enabled}){
             <option value="name">Company name</option></select></label>
           <label className="quiet-filter"><input type="checkbox" checked={quiet} onChange={e=>{hide(e.target.checked);go(0)}}/>Hide flagged shares</label>
         </div>
-        <p className="forecast-note">The closing forecast uses the last close. The following session estimate assumes today ends at the latest quote. Below 55% in both directions, the model shows Uncertain. Quotes may be delayed.</p>
+        <p className="forecast-note">The closing forecast uses the last close. The following session estimate assumes today ends at the latest quote. Uncertain means neither Up nor Down reaches 55%. For example, 52% Up and 46% Down leaves 2% for a flat close. Quotes may be delayed.</p>
         <Disclaimer/>
         <div className="scroll"><table><thead><tr><th>#</th><th>Company</th><th>{us?"30 sessions":"Exchange"}</th><th>Saved close</th><th>Closing forecast</th><th>Latest · {us?"$":"₹"}</th><th>Following session</th></tr></thead>
           <tbody>{visible.map(({stock:s,p,down,warning},i)=><tr key={s.symbol}>
