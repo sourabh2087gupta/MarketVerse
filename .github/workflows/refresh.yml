@@ -1,6 +1,7 @@
 name: Refresh public market data
 on:
   schedule:
+    - cron: '37 12 * * 1-5'
     - cron: '33 13 * * 1-5'
     - cron: '37 22 * * 1-5'
     - cron: '17 2 * * 2-6'
