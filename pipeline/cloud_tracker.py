@@ -37,6 +37,26 @@ def freeze(folder, region, scores, recorded=None):
                     version=scores.get("modelVersion", 1), rows=rows))
 
 
+def freeze_radar(folder, region, scores, directory, recorded=None):
+    """Save the original screen membership so falling stocks stay in the results."""
+    date = scores["asOf"]
+    path = folder / "radar" / f"{region}-{date}.json.gz"
+    if path.exists():
+        return
+    probabilities = dict(scores["rows"])
+    matches = {}
+    for stock in directory:
+        sma = stock.get("sma")
+        close = stock.get("trendClose", stock.get("price"))
+        if stock.get("date") != date or not sma or len(sma) != 4 or not close:
+            continue
+        if all(v and 0 < v < close for v in sma):
+            symbol = stock["symbol"]
+            matches[symbol] = [probabilities.get(symbol), all(a > b for a,b in zip(sma, sma[1:]))]
+    save(path, dict(asOf=date, recordedAt=(recorded or datetime.now(timezone.utc)).isoformat(),
+                    version=1, rows=matches))
+
+
 def eligible(folder, region, prior, latest):
     path = folder / f"{region}-{prior}.json.gz"
     if not path.exists():
@@ -61,12 +81,13 @@ def pair(bars, dates):
 def report(folder, region, dates, markets, directory, sessions):
     prior, latest = dates
     forecast = eligible(folder, region, prior, latest)
+    radar = eligible(folder / "radar", region, prior, latest)
     scores = forecast.get("rows", {})
     indices = {key: pair(markets.get(key, []), dates) for key in INDICES[region]}
     rows = {s["symbol"]: [*sessions.get(s["symbol"], (None, None)), scores.get(s["symbol"])]
             for s in directory}
     return dict(prior=prior, latest=latest, recordedAt=forecast.get("recordedAt"),
-                version=forecast.get("version"), indices=indices, rows=rows)
+                version=forecast.get("version"), radar=radar, indices=indices, rows=rows)
 
 
 def publish(root, docs, markets, region, final):
@@ -79,6 +100,13 @@ def publish(root, docs, markets, region, final):
     if len(dates) != 2 or dates[-1] != final:
         return
     directory = stocks(docs, region)
+    radar = output / "latest" / f"radar-{region}.json.gz"
+    if radar.exists():
+        snapshot = read(radar)
+        if snapshot["asOf"] == final:
+            names = ["next-us"] if region == "us" else ["index", "listings"]
+            listings = {key: read(output / "latest" / f"{key}.json.gz") for key in names}
+            freeze_radar(folder, region, snapshot, stocks(listings, region))
     history = [output / "history" / f"{region}-{date}.gz" for date in dates]
     sessions = {}
     if not all(path.exists() for path in history):
@@ -108,10 +136,17 @@ def local(folder, archive, region):
                if s["symbol"] in INDICES[region]}
     dates = [b[0] for b in markets.get(INDICES[region][0], []) if b[0] <= scores["asOf"]][-2:]
     path = folder / f"tracker-{region}.json"
-    if len(dates) != 2 or dates[-1] != scores["asOf"] or (path.exists() and load(path.name)["latest"] >= dates[-1]):
+    if len(dates) != 2 or dates[-1] != scores["asOf"]:
         return
     docs = {"next-us": scores} if region == "us" else {k: load(k+".json") for k in ("index", "listings")}
     directory = stocks(docs, region)
+    radar = folder / f"radar-{region}.json"
+    if radar.exists():
+        snapshot = load(radar.name)
+        if snapshot["asOf"] == dates[-1]:
+            freeze_radar(archive, region, snapshot, directory)
+    if path.exists() and load(path.name)["latest"] >= dates[-1]:
+        return
     sessions = {s["symbol"]: pair(load(s["file"])["bars"], dates) for s in directory
                 if s.get("file") and (folder / s["file"]).exists()}
     result = report(archive, region, dates, markets, directory, sessions)
