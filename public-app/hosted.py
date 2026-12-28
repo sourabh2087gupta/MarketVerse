@@ -2,6 +2,9 @@
 from threading import BoundedSemaphore
 from flask import Flask,request,abort,send_from_directory
 import serve
+import gzip
+import hashlib
+from daily_feed import DailyFeed
 from pipeline.benchmarks import MARKETS,intraday
 from pipeline.statements import statements
 
@@ -11,7 +14,12 @@ def create_app():
         raise RuntimeError("Start from the prepared phone bundle only.")
     serve.tickers=serve.instruments()
     app=Flask(__name__,static_folder=None)
-    version=serve.version()
+    version=hashlib.sha256((serve.DIST/"index.html").read_bytes()).hexdigest()[:12]
+    daily=DailyFeed(serve.DATA)
+    daily.check()
+
+    def revision(info):
+        return version+"-"+info.get("sha256","base")
 
     # Reserve two of the six server threads for charts, navigation and health checks.
     feed_slots=BoundedSemaphore(4)
@@ -37,7 +45,10 @@ def create_app():
 
     @app.get("/api/status")
     def status():
-        return dict(version=version,intraday=True,statements=True,snapshot=True)
+        daily.check()
+        info=daily.info
+        return dict(version=revision(info),intraday=True,statements=True,
+                    snapshot=not info,daily=info,feedFailed=daily.failed)
 
     @app.get("/api/<action>")
     def api(action):
@@ -63,13 +74,18 @@ def create_app():
     def data(name):
         if not name.endswith(".json") or name in {"report.json","exchange-report.json"}:
             abort(404)
-        response=send_from_directory(serve.DATA,name+".gz",mimetype="application/json")
+        body=daily.read(name)
+        response=(app.response_class(gzip.compress(body,compresslevel=2),mimetype="application/json")
+                  if body else send_from_directory(serve.DATA,name+".gz",mimetype="application/json"))
         response.headers["Content-Encoding"]="gzip"
         return response
 
     @app.get("/")
     @app.get("/<path:name>")
     def static_file(name="index.html"):
+        if name=="index.html":
+            tag='<meta name="marketverse-release" content="'+revision(daily.info)+'">'
+            return (serve.DIST/name).read_text(encoding="utf-8").replace("</head>",tag+"</head>")
         if not (name in {"index.html","land.json","manifest.webmanifest","sw.js","offline.html",
                          "app-180.png","app-192.png","app-512.png","app-maskable.png"} or name.endswith(".svg") or
                 name.startswith(("assets/","media/"))) or ".." in name:
