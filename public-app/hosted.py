@@ -16,7 +16,8 @@ def create_app():
     app=Flask(__name__,static_folder=None)
     version=hashlib.sha256((serve.DIST/"index.html").read_bytes()).hexdigest()[:12]
     daily=DailyFeed(serve.DATA)
-    daily.check()
+    # Finish the first manifest check before serving a mix of old and new pages.
+    daily.check(startup=True)
 
     def revision(info):
         return version+"-"+info.get("sha256","base")

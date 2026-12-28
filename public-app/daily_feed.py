@@ -23,16 +23,19 @@ class DailyFeed:
         self.file=None
         self.failed=False
 
-    def check(self):
+    def check(self,startup=False):
         with self.lock:
             if time.monotonic()<self.until:
                 return
             self.until=time.monotonic()+180
-        threading.Thread(target=self.refresh,daemon=True).start()
+        if startup:
+            self.refresh()
+        else:
+            threading.Thread(target=self.refresh,daemon=True).start()
 
     def refresh(self):
         try:
-            res=requests.get(URL+"manifest.json",timeout=8)
+            res=requests.get(URL+"manifest.json",timeout=(3,5))
             res.raise_for_status()
             info=res.json()
             sha=info["sha256"]
@@ -61,10 +64,13 @@ class DailyFeed:
                     if self.archive:
                         self.archive.close()
                         self.file.close()
-                    self.archive,self.file,self.info=archive,target,info
+                    self.archive,self.file=archive,target
+            self.info=info
+            print("Daily records loaded",info["india"],info["us"],flush=True,file=sys.stderr)
             self.failed=False
         except Exception as exc:
             self.failed=True
+            self.until=time.monotonic()+45
             print("Daily feed unavailable. Retrying.",type(exc).__name__,file=sys.stderr,flush=True)
 
     def read(self,name):
