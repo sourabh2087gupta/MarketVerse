@@ -72,6 +72,13 @@ def refresh():
         except Exception as error:
             print("indices",str(error),flush=True)
             problems.append("indices")
+        from .cloud_tracker import local
+        for region in ("india","us"):
+            try:
+                local(Path("public/data"),CACHE/"predictions",region)
+            except (OSError,KeyError,ValueError) as error:
+                print("Session tracker",region,str(error),flush=True)
+                problems.append("tracker-"+region)
         status={"checked":datetime.now(IST).isoformat(),"retry":problems}
         (CACHE/"refresh-state.json").write_text(json.dumps(status))
         print(status,flush=True)

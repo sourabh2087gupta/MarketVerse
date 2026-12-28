@@ -111,3 +111,8 @@ if __name__ == "__main__":
     if not args.offline:
         from .benchmarks import publish as publish_benchmarks
         publish_benchmarks()
+    if not args.nifty_only and (OUT/"benchmarks.json").exists():
+        from .cloud_tracker import local
+        from .download import CACHE
+        for region in ("india","us"):
+            local(OUT,CACHE/"predictions",region)

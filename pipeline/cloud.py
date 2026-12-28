@@ -12,24 +12,17 @@ from .benchmarks import download
 from .contest import VERSION
 from .cloud_models import fit_region, update_summary, rescore
 from .cloud_seed import stocks
+from .cloud_tracker import publish, read, save
 from .exchange import get_reports, report_path
-
-
-def read(path):
-    return json.loads(gzip.decompress(path.read_bytes()))
-
-
-def save(path,obj):
-    body=json.dumps(obj,allow_nan=False,separators=(",",":")).encode()
-    path.parent.mkdir(exist_ok=True,parents=True)
-    path.write_bytes(gzip.compress(body,mtime=0))
 
 
 def exchange_bars(directory,day):
     result={}
-    nse={(s.get("ticker",s["symbol"]),bool(s.get("sme"))):s["file"] for s in directory
-         if s.get("exchange")!="BSE" and s.get("file")}
-    bse={(s["code"],s["isin"]):s["file"] for s in directory if s.get("exchange")=="BSE" and s.get("file")}
+    def key(s):
+        return s.get("file") or "listing-"+s["symbol"]
+    nse={(s.get("ticker",s["symbol"]),bool(s.get("sme"))):key(s) for s in directory
+         if s.get("exchange")!="BSE"}
+    bse={(s["code"],s["isin"]):key(s) for s in directory if s.get("exchange")=="BSE" and s.get("isin")}
     for exchange in ("NSE","BSE"):
         start=len(result)
         with gzip.open(report_path(exchange,day),"rt",encoding="utf-8-sig") as f:
@@ -148,6 +141,8 @@ def refresh(root,now):
         for name,obj in results.items():
             save(output/"latest"/(name+".json.gz"),obj)
         status[region]=dates[-1]
+    for region in ("india","us"):
+        publish(root,docs,markets,region,status[region])
     status.update(checked=now.isoformat(),retry=failed)
     (output/"status.json").write_text(json.dumps(status)+"\n")
     print(status)

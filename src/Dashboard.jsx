@@ -1,5 +1,5 @@
 import {useEffect,useState,lazy,Suspense,useRef} from "react"
-import {Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,Columns3,CornerDownLeft} from "lucide-react"
+import {ClipboardCheck,Radar,Star,Search,Presentation,X,ArrowRight,ChevronLeft,ChevronRight,LayoutGrid,Globe2,ChartNoAxesCombined,Columns3,CornerDownLeft} from "lucide-react"
 import {Logo,day,fmt,pct,tone} from "./common"
 import {Indices,MarketDetail} from "./Indices"
 import {Share,Compare} from "./Research"
@@ -7,10 +7,11 @@ import Install from "./Install"
 import "./dashboard.css"
 import Watchlist,{useWatchlist,Breadth} from "./Watchlist"
 import TrendRadar from "./TrendRadar"
+import Tracker from "./Tracker.jsx"
 import Ranking from "./Ranking"
 import {matches} from "./search"
 const World=lazy(()=>import("./World"))
-const sections=[["dashboard","Overview",LayoutGrid],["trends","Trend Radar",Radar],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3]]
+const sections=[["dashboard","Overview",LayoutGrid],["trends","Trend Radar",Radar],["watchlist","Watchlist",Star],["next","Next session",ChartNoAxesCombined],["tracker","Forecast Tracker",ClipboardCheck],["map","Market map",ChartNoAxesCombined],["world","Global pulse",Globe2],["compare","Compare",Columns3]]
 function Sizes({stocks,value,change,venue,setVenue}){
   return <div className="segments"><div className="sizes venues">{["","NSE","BSE"].map(v=><button key={v} className={venue===v?"active":""} onClick={()=>{setVenue(v);change("")}}>{v||"Both exchanges"}</button>)}</div>
     <SizeOptions {...{stocks,value,change}}/></div>
@@ -122,6 +123,7 @@ export default function Dashboard({data,route,status}){
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
       {section==="trends"&&<TrendRadar data={data} open={open} intraday={status?.intraday}/>}
+      {section==="tracker"&&<Tracker stocks={data.stocks} markets={data.markets} open={open}/>}
       {section==="next"&&<Ranking enabled={!!status} stocks={data.stocks} open={open}/>}
       {section==="dashboard"&&<Indices intraday={status?.intraday} markets={data.markets} open={open}/>}
       {section==="index"&&(market?<MarketDetail market={market} intraday={status?.intraday} compare={()=>show("peer")}/>:<p>Index unavailable. <a className="link" href="#dashboard">Back to overview</a></p>)}

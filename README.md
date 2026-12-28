@@ -2,6 +2,16 @@
 
 A local research dashboard covering NSE and BSE equities, both SME platforms, a sample of US-listed shares and 17 stock indices, plus WTI crude and USD/INR. It includes daily adjusted candles and volume, a historical five-session direction model, a sector map, a globe, and comparisons for two to five shares.
 
+[Open MarketVerse](https://marketverse-phone.onrender.com/#dashboard) · [Forecast Tracker](https://marketverse-phone.onrender.com/#tracker) · [Daily refresh status](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml)
+
+## Branches and releases
+
+Edit source on `main`. Render serves the web app and installed PWA from `marketverse-phone`. The scheduled workflow writes completed sessions and forecasts to `marketverse-daily`. Both publishing branches have independent histories. GitHub may offer a comparison after a release. Leave the branches separate.
+
+## Forecast Tracker
+
+The tracker compares each listing’s open and close on the two latest completed benchmark dates. An absent trade stays blank. Results use the first saved next-session probabilities from the prior close, recorded before the next regular open. Intraday scenarios do not replace that forecast. Calls need at least 55% for Up or Down. The earlier model supplied only Up probabilities, so its lower estimates remain ungraded. A flat close misses either directional call. The optional 50% comparison tests higher against flat or lower across every matched estimate. One session is too short to establish reliability.
+
 ## First run after cloning
 
 Use Python 3.12, curl, Node 22.12+ and pnpm 11. Source and the original background videos are included. Generated market data stays outside Git. From PowerShell in the project folder, run the following once. The first full download and historical calculations can take a while.

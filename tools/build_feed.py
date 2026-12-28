@@ -16,7 +16,8 @@ def build(root):
     forecasts={}
     for path in sorted((output/"history").glob("*.gz")):
         for name,bar in json.loads(gzip.decompress(path.read_bytes())).items():
-            changes[name].append(bar)
+            if name.endswith(".json"):
+                changes[name].append(bar)
     archive=site/"changes.zip"
     with ZipFile(archive,"w",compression=ZIP_DEFLATED) as z:
         for path in sorted((output/"latest").glob("*.json.gz")):
