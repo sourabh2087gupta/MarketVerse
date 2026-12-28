@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .benchmarks import download
-from .cloud_models import fit_region, update_summary
+from .cloud_models import fit_region, update_summary, rescore
 from .cloud_seed import stocks
 from .exchange import get_reports, report_path
 
@@ -127,6 +127,13 @@ def refresh(root,now):
     for region,reference in (("india","^NSEI"),("us","^GSPC")):
         dates=[b[0] for b in markets[reference] if b[0]>status[region]]
         if not dates:
+            path=output/"latest"/("next-"+region+".json.gz")
+            existing=read(path) if path.exists() else {}
+            if existing.get("modelVersion")!=2:
+                scores=rescore(root,docs,region,markets,prior(region),status[region])
+                if region=="us":
+                    scores["companies"]=existing.get("companies",docs["next-us"]["companies"])
+                save(path,scores)
             continue
         try:
             additions=batch(region,docs,dates)

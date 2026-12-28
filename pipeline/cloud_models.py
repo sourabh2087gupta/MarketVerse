@@ -95,7 +95,7 @@ def fit_region(root,docs,region,date,market_bars,history):
         radar.pop(key,None)
     radar.update(total=len(directory),charts=charts,records=records,since2000=since)
     scores=ranking(pd.concat(frames,ignore_index=True),days)
-    results={"radar-"+region:radar, "next-"+region:dict(asOf=date,rows=scores["rows"])}
+    results={"radar-"+region:radar, "next-"+region:public_scores(scores)}
     if us:
         results["next-us"]["companies"]=docs["next-us"]["companies"]
     else:
@@ -105,3 +105,32 @@ def fit_region(root,docs,region,date,market_bars,history):
             results[key]=docs[key]
     print("Trained",region,date,len(radar["rows"]),len(scores["rows"]),flush=True)
     return results
+
+
+def public_scores(scores):
+    return {k:scores[k] for k in ("asOf","rows","details","grid","modelVersion")}
+
+
+def rescore(root,docs,region,markets,history,date):
+    """Upgrade the model on a closed day without altering unrelated daily charts."""
+    directory={s["symbol"]:s for s in stocks(docs,region)}
+    added=defaultdict(list)
+    for daily in history:
+        for name,row in daily.items():
+            added[name].append(row)
+    batches=[]
+    for path in sorted((root/"seed").glob(region+"-*.gz")):
+        batch=[]
+        with gzip.open(path) as stream:
+            for line in stream:
+                key,_,bars=json.loads(line)
+                bars.extend(added[directory[key]["file"]])
+                batch.extend((key,b[0],b[4],b[5]) for b in bars[-420:])
+        batches.append(pd.DataFrame(batch,columns=["symbol","day","Close","Volume"]))
+    frame=pd.concat(batches,ignore_index=True)
+    frame["day"]=pd.to_datetime(frame.day)
+    bars=markets["^NSEI" if region=="india" else "^GSPC"]
+    days=pd.to_datetime([b[0] for b in bars if b[0]<=date][-420:])
+    if days[-1].date().isoformat()!=date:
+        raise ValueError("Calendar mismatch")
+    return public_scores(ranking(frame,days))
