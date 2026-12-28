@@ -24,7 +24,13 @@ def freeze(folder, region, scores, recorded=None):
     date = scores["asOf"]
     path = folder / f"{region}-{date}.json.gz"
     if path.exists():
-        return
+        # Keep the original and first snapshot of each subsequent model version.
+        version = scores.get("modelVersion", 1)
+        if version <= read(path)["version"]:
+            return
+        path = folder / f"{region}-{date}-v{version}.json.gz"
+        if path.exists():
+            return
     details = scores.get("details", {})
     rows = {symbol: [up, details.get(symbol, [None])[0]] for symbol, up in scores["rows"]}
     save(path, dict(asOf=date, recordedAt=(recorded or datetime.now(timezone.utc)).isoformat(),
@@ -35,14 +41,16 @@ def eligible(folder, region, prior, latest):
     path = folder / f"{region}-{prior}.json.gz"
     if not path.exists():
         return {}
-    doc = read(path)
+    candidates = [read(path), *(read(p) for p in folder.glob(f"{region}-{prior}-v*.json.gz"))]
     zone, start = ("Asia/Kolkata", time(9, 15)) if region == "india" else ("America/New_York", time(9, 30))
-    recorded = datetime.fromisoformat(doc["recordedAt"]).astimezone(ZoneInfo(zone))
-    if doc["asOf"] != prior or not prior <= recorded.date().isoformat() <= latest:
-        return {}
-    if recorded.date().isoformat() == latest and recorded.time() >= start:
-        return {}
-    return doc
+    for doc in sorted(candidates, key=lambda item: item["version"], reverse=True):
+        recorded = datetime.fromisoformat(doc["recordedAt"]).astimezone(ZoneInfo(zone))
+        if doc["asOf"] != prior or not prior <= recorded.date().isoformat() <= latest:
+            continue
+        if recorded.date().isoformat() == latest and recorded.time() >= start:
+            continue
+        return doc
+    return {}
 
 
 def pair(bars, dates):

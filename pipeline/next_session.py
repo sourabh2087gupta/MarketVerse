@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import duckdb
-from .contest import Panel,signals,choose,compare,metrics,curve,GRID,VERSION
+from .contest import Panel,signals,pressure,choose,compare,metrics,curve,GRID,VERSION
 from lightgbm import LGBMClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
@@ -27,19 +27,23 @@ def examples(df,days):
     prices=df.pivot(index="day",columns="symbol",values=[k for k in ["Close","Volume","Open","High","Low"] if k in df]).reindex(days)
     c,v=prices.Close,prices.Volume
     r=c.pct_change(fill_method=None)
-    # All inputs end on the observation date. Require 61 consecutive trading sessions.
-    valid=(r.abs().rolling(60).max()<.25)&(v.rolling(61).min()>0)
+    # Require 21 consecutive sessions. Fall back to a 20-day window after gaps.
+    valid=(r.abs().rolling(20).max()<.25)&(v.rolling(21).min()>0)
+    full=(r.abs().rolling(60).max()<.25)&(v.rolling(61).min()>0)
     i,j=np.nonzero(valid.to_numpy())
     x=np.column_stack([m.to_numpy()[i,j] for m in (
-        r, c/c.shift(5)-1,c/c.shift(20)-1,c/c.shift(60)-1,
+        r, c/c.shift(5)-1,c/c.shift(20)-1,c/c.shift(60).where(full,c.shift(20))-1,
         c/c.rolling(10).mean()-1,r.rolling(20).std(),
         c/c.rolling(20).max()-1, np.log1p(v/v.rolling(20).mean()),
         (r<0).rolling(5).sum(), (r>0).rolling(5).sum(),
         (r.abs().sub(.05).abs()<.001).rolling(10).sum(),
         np.log1p((c*v).rolling(20).median()), (r==0).rolling(20).sum(),
-        r.shift(1), r.shift(2), (r<0).rolling(10).sum(),*signals(c,v,prices,r))])
+        r.shift(1), r.shift(2), (r<0).rolling(10).sum(),*signals(c,v,prices,r),
+        c/c.rolling(60).max().where(full,c.rolling(20).max())-1,
+        c/c.rolling(60).min().where(full,c.rolling(20).min())-1,
+        *pressure(c,v,prices,r),full.astype(float))])
     future=r.shift(-1).to_numpy()[i,j]
-    future[(np.abs(future)>=.25)|~np.isfinite(future)]=np.nan
+    future[(v.shift(-1).to_numpy()[i,j]<=0)|~np.isfinite(future)]=np.nan
     return i,c.columns.to_numpy()[j],x.astype("float32"),future
 
 
@@ -80,6 +84,10 @@ def scenario_linear(x,y):
 
 
 def warning(x):
+    if x[33] and x[0]<0:
+        return "Single-price decline"
+    if not x[-1]:
+        return "Limited consecutive history"
     if x[10]>=3:
         return "Repeated moves near 5%"
     if x[12]>=5:
@@ -113,7 +121,7 @@ def panels(frame,days):
     prev=pairs.get_indexer(pd.MultiIndex.from_arrays([s,d-1]))
     paired=np.isfinite(y)&(prev>=0)&(d<last)&(np.abs(x[:,0])<=.2)
     scenario_x=np.column_stack([x[prev[paired]],x[paired,0]])
-    return (Panel(d,x,y,sample),Panel(d[paired],scenario_x,y[paired],sample[paired],True),
+    return (Panel(d,x,y,sample,symbols=s),Panel(d[paired],scenario_x,y[paired],sample[paired],True,s[paired]),
             s[d==last],x[d==last],"Boosted" if stride>1 else "Linear")
 
 
@@ -127,13 +135,14 @@ def ranking(frame,days,report=None):
         selected,validation=choose(panel,cutoff,incumbent)
         y,scores=compare(panel,cutoff,last)
         check={k:metrics(y,v) for k,v in scores.items()}
-        print("Reserved",label,{k:(round(v["accuracy"],5),round(v["brier"],6)) for k,v in check.items()},flush=True)
-        result,base=check[selected],check[incumbent]
-        if result["accuracy"]<base["accuracy"] or result["brier"]>base["brier"]:
-            selected=incumbent
+        print("Reserved",label,{k:(round(v["threeWay"],5),round(v["brier"],6)) for k,v in check.items()},flush=True)
+        # Reserved outcomes are diagnostic only. Never re-select using them.
         models[label]=selected
         if report is not None:
-            report[label]=dict(validation=validation,holdout=check,selected=selected)
+            _,tested=panel.split(cutoff,last)
+            report[label]=dict(validation=validation,holdout=check,selected=selected,
+                               firstOutcome=str(days[cutoff+1].date()),lastOutcome=str(days[last].date()),
+                               symbolsTested=int(len(np.unique(panel.symbols[tested]))))
         if label=="close":
             prob=scores[selected][:,2]
             actual=y>0

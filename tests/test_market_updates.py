@@ -63,6 +63,18 @@ class MarketUpdates(unittest.TestCase):
         self.assertNotEqual(y[i==80][0],y2[k==80][0])
         self.assertTrue(np.isnan(y[-1]))
 
+    def test_recent_history_and_pressure(self):
+        frame=self.frame.iloc[:21].copy()
+        frame.loc[20,["Open","High","Low","Close"]]=frame.loc[19,"Close"]*.95
+        i,_,x,y=examples(frame,self.days)
+        self.assertEqual(i.tolist(),[20])
+        self.assertTrue(np.isfinite(x).all())
+        self.assertEqual(x[0,33],1)
+        self.assertEqual(x[0,34],-1)
+        self.assertTrue(np.isnan(y[0]))
+        frame.loc[4,"Volume"]=0
+        self.assertEqual(len(examples(frame,self.days)[0]),0)
+
     def test_batched_features(self):
         market=pd.DataFrame({"market":.03},index=self.days)
         single=features(self.frame.set_index("day"),market)

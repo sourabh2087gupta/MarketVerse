@@ -111,7 +111,7 @@ def public_scores(scores):
     return {k:scores[k] for k in ("asOf","rows","details","grid","modelVersion","models")}
 
 
-def rescore(root,docs,region,markets,history,date):
+def rescore(root,docs,region,markets,history,date,report=None):
     """Upgrade the model on a closed day without altering unrelated daily charts."""
     directory={s["symbol"]:s for s in stocks(docs,region)}
     added=defaultdict(list)
@@ -133,4 +133,4 @@ def rescore(root,docs,region,markets,history,date):
     days=pd.to_datetime([b[0] for b in bars if b[0]<=date][-420:])
     if days[-1].date().isoformat()!=date:
         raise ValueError("Calendar mismatch")
-    return public_scores(ranking(frame,days))
+    return public_scores(ranking(frame,days,report))

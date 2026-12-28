@@ -4,8 +4,8 @@ import numpy as np
 from lightgbm import LGBMClassifier
 
 GRID=np.array([-.2,-.1,-.05,-.03,-.02,-.01,0,.01,.02,.03,.05,.1,.2])
-CANDIDATES=("Linear","Boosted","Candle","Randomized","Blend")
-VERSION=3
+CANDIDATES=("Linear","Boosted","Candle","Randomized","Blend","Pressure","Ensemble")
+VERSION=4
 
 
 def signals(c,v,prices,r):
@@ -24,8 +24,21 @@ def signals(c,v,prices,r):
         (r.abs().sub(.02).abs()<.001).rolling(10).sum(),
         (r.abs().sub(.10).abs()<.001).rolling(10).sum(),
         (r>0).rolling(20).sum(), np.log1p(c*v),
-        v.rolling(5).mean()/v.rolling(20).mean(),
-        (c/c.rolling(60).max()-1), (c/c.rolling(60).min()-1)]
+        v.rolling(5).mean()/v.rolling(20).mean()]
+
+
+def pressure(c,v,prices,r):
+    # Distinguish consecutive one-price falls from intraday reversals.
+    h,l=(prices.High,prices.Low) if "High" in prices else (c,c)
+    one=(h==l)&c.notna()
+    change=np.sign(r)
+    near=(r.abs()-.05).abs()<.001
+    return [one.astype(float),change*one,(change*one).rolling(5).sum(),
+            (change*near).rolling(5).sum(),(change*near).rolling(10).sum(),
+            (c==l).rolling(5).sum(),(c==h).rolling(5).sum(),
+            (l/c.shift(1)-1),(h/c.shift(1)-1),
+            np.log1p(v/v.rolling(5).median()),change.rolling(5).sum(),
+            r.rolling(20,min_periods=20).count(),c.rolling(61,min_periods=1).count()]
 
 
 def predict_fit(name,x,y,scenario=False):
@@ -36,12 +49,18 @@ def predict_fit(name,x,y,scenario=False):
         cols=[*range(16),-1] if scenario else slice(0,16)
         predict=direction_model(x[:,cols],y)
         return lambda z:predict(z[:,cols])
+    if name=="Ensemble":
+        a=predict_fit("Pressure",x,y,scenario)
+        b=predict_fit("Candle",x,y,scenario)
+        return lambda z:(a(z)+b(z))*.5
     if name=="Blend":
         a=predict_fit("Candle",x,y,scenario)
         b=predict_fit("Randomized",x,y,scenario)
         return lambda z:(a(z)+b(z))*.5
-    if name not in ("Randomized","Candle"):
+    if name not in ("Randomized","Candle","Pressure"):
         raise ValueError("Unknown direction model")
+    cols=slice(None) if name=="Pressure" else ([*range(33),-1] if scenario else slice(0,33))
+    x=x[:,cols]
     random=name=="Randomized"
     tree=LGBMClassifier(n_estimators=80 if random else 65,learning_rate=.055,
         num_leaves=16,min_child_samples=max(80,len(x)//1000),max_bin=63,
@@ -49,7 +68,7 @@ def predict_fit(name,x,y,scenario=False):
         n_jobs=2,random_state=27,force_col_wise=True)
     tree.fit(x,np.sign(y).astype(int))
     def predict(z):
-        prob=tree.booster_.predict(z,num_threads=2)
+        prob=tree.booster_.predict(z[:,cols],num_threads=2)
         if prob.ndim==1:
             prob=np.column_stack([1-prob,prob])
         out=np.zeros((len(z),3))
@@ -79,6 +98,7 @@ class Panel:
     y: np.ndarray
     sample: np.ndarray
     scenario: bool=False
+    symbols: np.ndarray | None=None
 
     def split(self,start,stop):
         known=np.isfinite(self.y)
@@ -101,7 +121,7 @@ def metrics(y,prob):
                 brier=float(np.mean((up-actual)**2)),
                 threeWay=float(np.mean(prob.argmax(axis=1)==np.sign(y)+1)),
                 coverage=float(shown.mean()),called=float(correct[shown].mean()) if shown.any() else None,
-                nonUp=float(np.mean(~actual)))
+                nonUp=float(np.mean(~actual)),flat=float(np.mean(y==0)),down=float(np.mean(y<0)))
 
 
 def compare(panel,start,stop,names=CANDIDATES):
@@ -111,6 +131,8 @@ def compare(panel,start,stop,names=CANDIDATES):
     for name in names:
         if name=="Blend" and "Candle" in scores and "Randomized" in scores:
             scores[name]=(scores["Candle"]+scores["Randomized"])*.5
+        elif name=="Ensemble" and "Pressure" in scores and "Candle" in scores:
+            scores[name]=(scores["Pressure"]+scores["Candle"])*.5
         else:
             predict=panel.fit(name,train)
             scores[name]=interpolate(predict,values) if panel.scenario else predict(values)
@@ -122,9 +144,9 @@ def choose(panel,cutoff,incumbent):
     folds=[compare(panel,end-40,end) for end in (cutoff-41,cutoff-1)]
     y=np.concatenate([fold[0] for fold in folds])
     results={name:metrics(y,np.vstack([fold[1][name] for fold in folds])) for name in CANDIDATES}
-    # Only allow an accuracy gain at equal or better probability error.
+    # Rank actual Up/Flat/Down outcomes before seeing the final holdout.
     eligible=[name for name,m in results.items() if m["brier"]<=results[incumbent]["brier"]]
-    winner=max(eligible,key=lambda k:(results[k]["accuracy"],-results[k]["brier"]))
+    winner=max(eligible,key=lambda k:(results[k]["threeWay"],-results[k]["brier"]))
     print("Validation", "scenario" if panel.scenario else "close", winner,
-          {k:(round(v["accuracy"],5),round(v["brier"],6)) for k,v in results.items()},flush=True)
+          {k:(round(v["threeWay"],5),round(v["brier"],6)) for k,v in results.items()},flush=True)
     return winner,results

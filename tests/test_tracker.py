@@ -21,6 +21,12 @@ class TrackerTests(unittest.TestCase):
         self.assertFalse(eligible(self.folder, "india", "2026-12-28", "2026-12-29"))
         self.assertFalse(eligible(self.folder, "us", *self.dates))
 
+    def test_upgrade_keeps_first_snapshot_and_rejects_post_open_revisions(self):
+        for version,stamp in [(3,"2026-12-24T19:00:00Z"),(4,"2026-12-27T12:00:00Z"),(5,"2026-12-28T04:00:00Z")]:
+            freeze(self.folder,"india",dict(self.scores,modelVersion=version),datetime.fromisoformat(stamp))
+        self.assertEqual(eligible(self.folder,"india",*self.dates)["version"],4)
+        self.assertEqual(len(list(self.folder.iterdir())),3)
+
     def test_reject_open_or_later(self):
         for region, stamp in (("india", "2026-12-28T03:45:00Z"), ("us", "2026-12-28T14:31:00Z")):
             freeze(self.folder, region, self.scores, datetime.fromisoformat(stamp))
