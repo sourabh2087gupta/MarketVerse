@@ -7,7 +7,7 @@ import "./Tracker.css"
 const price=n=>n==null?"—":fmt(n)
 const rate=(n,total)=>total?fmt(100*n/total,1)+"%":"—"
 const size=20
-const filters=["All results","Correct","Incorrect","Uncertain","No forecast","Missing close"]
+const filters=["All results","Correct","Incorrect","Below 55%","No forecast","Missing close"]
 
 function Market({market,values,open}){
   const {move,prior,latest}=evaluate(values)
@@ -48,7 +48,7 @@ function Row({row:r,us,open,radar}){
     {[r.prior,r.latest].map((pair,i)=><td key={i} data-label={i?"Latest close":"Prior close"}>
       <b>{price(pair?.[1])}</b><small>Open {price(pair?.[0])}</small></td>)}
     <td data-label="Prediction">{r.prediction}
-      {Number.isFinite(r.up)&&<small>{radar||r.prediction==="Uncertain"?"Up ":""}{rate(radar?r.up:r.probability,1)}</small>}</td>
+      {Number.isFinite(r.up)&&<small>{radar||r.prediction==="Below 55%"?"Up ":r.prediction==="Balanced"?"Each ":"Confidence "}{rate(radar?r.up:r.probability,1)}</small>}</td>
     <td data-label="Actual" className={r.move?tone(r.move):""}>{r.actual}
       {r.move!==null&&<small>{pct(r.move)}</small>}</td>
     <td data-label="Result"><span className={"tr-badge "+verdict}>
@@ -85,7 +85,7 @@ function Results({report,stocks,markets,open,us}){
         <div className="tr-tools">
           <label><Search size={16}/><input aria-label="Search session results" placeholder="Find a share" value={query} onChange={change(search)}/></label>
           {!us&&<select aria-label="Exchange" value={venue} onChange={change(setVenue)}><option value="">All exchanges</option><option>NSE</option><option>BSE</option></select>}
-          <select aria-label="Result" value={result} onChange={change(choose)}>{filters.filter(f=>!all||f!=="Uncertain").map(f=><option key={f}>{f}</option>)}</select>
+          <select aria-label="Result" value={result} onChange={change(choose)}>{filters.filter(f=>!all||f!=="Below 55%"||rows.some(r=>r.result==="Below 55%")).map(f=><option key={f}>{f}</option>)}</select>
         </div>
       </div>
       <table><thead><tr><th>Share</th><th>Prior close<small>{day(report.prior)}</small></th><th>Latest close<small>{day(report.latest)}</small></th><th>Prediction</th><th>Actual</th><th>Result</th></tr></thead>

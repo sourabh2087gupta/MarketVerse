@@ -3,12 +3,12 @@ import {ArrowUpRight,Search} from "lucide-react"
 import {day,fmt,pct,tone,useData,Disclaimer,Spark} from "./common"
 
 import "./Ranking.css"
-import {caps,orderRows,signal} from "./forecast.js"
+import {caps,orderRows,signal,signalStyles} from "./forecast.js"
 import {Direction,Nowcast} from "./Forecast.jsx"
 import {marketState,useQuotes} from "./marketQuotes"
 
 const titles={Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
-const labels=["All","Up","Uncertain","Down"]
+const labels=["All","Up","Slightly bullish","Slightly bearish","Down","Balanced","Unavailable"]
 const perPage=10
 
 export default function Ranking({stocks,open,enabled}){
@@ -51,10 +51,10 @@ export default function Ranking({stocks,open,enabled}){
         </div>
         <div>
           <div className="forecast-counts" role="group" aria-label="Filter by closing forecast">
-            {labels.map((label,i)=><button key={label} aria-pressed={direction===label} onClick={()=>{pick(label);go(0)}}>
-              <strong className={i===1?"green":i===3?"red":""}>{fmt(counts[i],0)}</strong>{label}</button>)}
+            {labels.map((label,i)=>(i<5||counts[i]>0||direction===label)&&<button key={label} aria-pressed={direction===label} onClick={()=>{pick(label);go(0)}}>
+              <strong className={signalStyles[label]}>{fmt(counts[i],0)}</strong>{label}</button>)}
           </div>
-          <div className="balance" aria-hidden="true">{counts.slice(1).map((n,i)=>n>0&&<i key={i} className={["rise","","fall"][i]} style={{flexGrow:n}}/>)}</div>
+          <div className="balance" aria-hidden="true">{counts.slice(1).map((n,i)=>n>0&&<i key={i} className={signalStyles[labels[i+1]]} style={{flexGrow:n}}/>)}</div>
           <small>{fmt(data.rows.length,0)} scored out of {fmt(us?Object.keys(data.companies).length:stocks.length,0)} listings · <a className="green" href="#tracker">Check results →</a></small>
         </div>
       </section>
@@ -74,7 +74,7 @@ export default function Ranking({stocks,open,enabled}){
             <option value="name">Company name</option></select></label>
           <label className="quiet-filter"><input type="checkbox" checked={quiet} onChange={e=>{hide(e.target.checked);go(0)}}/>Hide flagged shares</label>
         </div>
-        <p className="forecast-note">The closing forecast uses the last close. The following session estimate assumes today ends at the latest quote. Uncertain means neither Up nor Down reaches 55%. For example, 52% Up and 46% Down leaves 2% for a flat close. Quotes may be delayed.</p>
+        <p className="forecast-note">Confidence is the model’s estimated chance of the indicated direction. Below 55%, a stronger Up estimate is slightly bullish and a stronger Down estimate is slightly bearish. The following session estimate assumes today ends at the latest quote. Quotes may be delayed.</p>
         <Disclaimer/>
         <div className="scroll"><table><thead><tr><th>#</th><th>Company</th><th>{us?"30 sessions":"Exchange"}</th><th>Saved close</th><th>Closing forecast</th><th>Latest · {us?"$":"₹"}</th><th>Following session</th></tr></thead>
           <tbody>{visible.map(({stock:s,p,down,warning},i)=><tr key={s.symbol}>

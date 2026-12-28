@@ -1,17 +1,18 @@
-import {signal} from "./forecast.js"
+import {signal,strongThreshold} from "./forecast.js"
 
 export function evaluate([prior,latest,scores],all=false){
   const up=scores?.[0],down=scores?.[1]
   const legacy=Number.isFinite(up)&&down==null
   const flat=legacy?0:Math.max(0,1-up-down)
   const best=legacy?(up>=.5?"Up":"Flat or lower"):down>=Math.max(flat,up)?"Down":flat>=up?"Flat":"Up"
-  const prediction=!Number.isFinite(up)?"No forecast":all?best:legacy?(up>=.55?"Up":"Uncertain"):signal(up,down)
+  const label=legacy?(up>=strongThreshold?"Up":"Below 55%"):signal(up,down)
+  const prediction=!Number.isFinite(up)?"No forecast":all&&(legacy||best==="Flat")?best:label
   const move=prior?.[1]>0&&latest?.[1]>0?(latest[1]/prior[1]-1)*100:null
   const actual=move===null?"Missing close":move===0?"Flat":move>0?"Up":"Down"
-  const called=Number.isFinite(up)&&(all||prediction==="Up"||prediction==="Down")
-  const hit=prediction==="Flat or lower"?move<=0:prediction===actual
-  const result=move===null?"Missing close":!called?prediction:hit?"Correct":"Incorrect"
-  const probability=prediction==="Down"?down:prediction==="Flat"?flat:prediction==="Flat or lower"?1-up:up
+  const called=Number.isFinite(up)&&prediction!=="Balanced"&&(all||prediction==="Up"||prediction==="Down")
+  const hit=best==="Flat or lower"?move<=0:best===actual
+  const result=move===null?"Missing close":!called?(Number.isFinite(up)?"Below 55%":prediction):hit?"Correct":"Incorrect"
+  const probability=prediction==="Flat"?flat:prediction==="Flat or lower"?1-up:legacy?up:Math.max(up,down)
   return {prior,latest,move,actual,prediction,result,up,down,called,probability}
 }
 

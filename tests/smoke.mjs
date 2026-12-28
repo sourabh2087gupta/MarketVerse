@@ -145,7 +145,7 @@ try{
  await snap("ranking")
  const directions=page.locator(".forecast-counts button")
  await directions.nth(2).click()
- await expect(page.locator(".ranks tbody tr").first().locator(".direction strong")).toHaveText("Uncertain")
+ await expect(page.locator(".ranks tbody tr").first().locator(".direction strong")).toHaveText("Slightly bullish")
  await directions.first().click()
  await page.locator(".rank-pages button").last().click()
  await expect(page.locator(".ranks tbody tr").first().locator("td").first()).toHaveText("11")

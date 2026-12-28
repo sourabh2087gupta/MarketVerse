@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {scenario,orderRows,signal} from "../src/forecast.js"
+import {scenario,orderRows,signal,confidence} from "../src/forecast.js"
 
 const data={asOf:"2026-12-24",grid:[-.05,0,.05],details:{ABC:[.4,"",[[.8,.2],[.5,.5],[.2,.8]]]}}
 const stock={symbol:"ABC",price:100,date:data.asOf}
@@ -10,7 +10,16 @@ for(const change of [{stale:true},{price:130},{sessionOpen:false},{previousClose
   assert.equal(scenario(data,stock,{...quote,...change},time),null)
 }
 assert.equal(scenario(data,stock,quote,time+21*60000),null)
-assert.equal(signal(.52,.46),"Uncertain")
+assert.equal(signal(.52,.46),"Slightly bullish")
+assert.equal(signal(.47,.52),"Slightly bearish")
+assert.equal(signal(.49,.49),"Balanced")
+assert.equal(signal(.55,.44),"Up")
+assert.equal(signal(.42,.55),"Down")
+assert.equal(signal(.49,undefined),"Unavailable")
+assert.equal(confidence(.52,.46),.52)
+assert.equal(confidence(.41,.54),.54)
+assert.equal(confidence(.49,.49),null)
+assert.equal(confidence(.45,null),null)
 assert.equal(signal(.38,.6),"Down")
 assert.equal(signal(.63,.36),"Up")
 const rows=[{stock:{cap:"Small cap"},p:.77,down:.21},{stock:{cap:"Large cap"},p:.4,down:.56}]

@@ -1,11 +1,14 @@
 import {useQuotes,clockTime} from "./marketQuotes"
-import {signal,scenario} from "./forecast.js"
+import {signal,scenario,confidence,signalStyles} from "./forecast.js"
 import {fmt,pct,tone,day} from "./common"
 
 export function Direction({up,down}){
   const label=signal(up,down)
+  const score=confidence(up,down)
   return <div className="direction">
-    <strong className={label==="Up"?"green":label==="Down"?"red":""}>{label}</strong>
+    <strong className={signalStyles[label]}>{label}</strong>
+    {score!=null&&<span className="confidence">Confidence <b>{fmt(score*100,1)}%</b></span>}
+    {label==="Balanced"&&<span className="confidence">Equal odds</span>}
     {down!=null&&<div className="odds" aria-hidden="true"><i className="rise" style={{width:up*100+"%"}}/><i style={{width:Math.max(0,1-up-down)*100+"%"}}/><i className="fall" style={{width:down*100+"%"}}/></div>}
     <small>↑ {fmt(up*100,1)}%{down!=null&&" · ↓ "+fmt(down*100,1)+"%"}</small>
   </div>

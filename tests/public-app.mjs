@@ -51,6 +51,18 @@ try{
     console.log(device,width,"overflow",overflow,"errors",errors)
     expect(overflow).toBeLessThanOrEqual(1)
     expect(errors).toEqual([])
+    await page.goto(url+"#next")
+    await page.waitForSelector(".ranks tbody tr")
+    for(const label of ["Slightly bullish","Slightly bearish"]){
+      await page.locator(".forecast-counts button").filter({hasText:label}).click()
+      const forecast=page.locator(".ranks tbody td:nth-child(5) .direction").first()
+      await expect(forecast.locator("strong")).toHaveText(label)
+      await expect(forecast.locator(".confidence")).toHaveText(/Confidence [0-9.]+%/)
+      const odds=(await forecast.locator("small").innerText()).match(/[0-9.]+/g).map(Number)
+      expect(parseFloat(await forecast.locator(".confidence b").innerText())).toBe(odds[label==="Slightly bullish"?0:1])
+    }
+    await snap("confidence")
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
     await page.goto(url+"#tracker")
     await page.waitForSelector(".tr-list tbody tr")
     await page.getByRole("button",{name:"55%+ calls",exact:true}).click()
