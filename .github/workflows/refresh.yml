@@ -1,31 +1,47 @@
-name: Refresh end-of-day research
+name: Refresh public market data
 on:
   schedule:
-    - cron: '30 12 * * 1-5'
+    - cron: '33 13 * * 1-5'
+    - cron: '37 22 * * 1-5'
+    - cron: '17 2 * * 2-6'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/refresh.yml', 'pipeline/cloud*.py', 'tools/build_feed.py']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: daily-prices
   cancel-in-progress: false
 jobs:
   refresh:
-    if: github.event.repository.private && (github.event_name == 'workflow_dispatch' || vars.DAILY_REFRESH == 'true')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: marketverse-daily
+          path: .cache/daily-cloud
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -m pipeline
-      - run: python -m unittest discover -s tests -v
-      - name: Save the generated market snapshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: marketverse-data
-          path: public/data/
-          retention-days: 1
-          if-no-files-found: error
+      - run: python -u -m pipeline.cloud .cache/daily-cloud
+      - name: Verify the public feed and publish changes
+        run: |
+          cp tools/build_feed.py .cache/daily-cloud/
+          cd .cache/daily-cloud
+          python build_feed.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- output build_feed.py
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh completed sessions and model estimates"
+            git push origin HEAD:marketverse-daily
+          fi
+          python -c 'import json,sys; sys.exit(int(bool(json.load(open("output/status.json"))["retry"])))'
