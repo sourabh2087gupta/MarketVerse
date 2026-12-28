@@ -1,33 +1,8 @@
-import {useEffect,useState} from "react"
 import {fmt,pct,tone,day} from "./common"
+import {marketState,useQuotes} from "./marketQuotes"
 
 export function useQuote(symbol,enabled){
-  const [saved,save]=useState()
-  useEffect(()=>{
-    if(!enabled)return
-    let busy=false
-    const controller=new AbortController()
-    async function update(){
-      if(document.hidden||busy)return
-      busy=true
-      try{
-        const response=await fetch("./api/quote?symbol="+encodeURIComponent(symbol),{cache:"no-store",signal:controller.signal})
-        if(!response.ok)throw Error()
-        const q=await response.json()
-        if(!(q.price>0)||!Number.isFinite(Date.parse(q.asOf)))throw Error()
-        if(!controller.signal.aborted)save(old=>old?.symbol===symbol&&Date.parse(q.asOf)<Date.parse(old.asOf)
-          ?{...old,stale:true}:{...q,symbol})
-      }catch{
-        if(!controller.signal.aborted)save(old=>old?.symbol===symbol?{...old,stale:true}:{symbol,unavailable:true})
-      }finally{busy=false}
-    }
-    update()
-    const timer=setInterval(update,15000)
-    document.addEventListener("visibilitychange",update)
-    window.addEventListener("online",update)
-    return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",update);window.removeEventListener("online",update)}
-  },[symbol,enabled])
-  return enabled&&saved?.symbol===symbol?saved:null
+  return useQuotes([symbol],enabled,15000,true)[symbol]
 }
 
 export default function Quote({stock,enabled=true,bars=[],unit="₹",children}){
@@ -46,7 +21,7 @@ export default function Quote({stock,enabled=true,bars=[],unit="₹",children}){
       {children}
     </div>
     {enabled?<div className="latestQuote">
-      {current?<><span><strong>{q.stale?"Last received":q.sessionOpen===false?"Last traded":"Latest quote"}</strong> · {when} IST</span>
+      {current?<><span><strong className={q.sessionOpen&&!q.stale?"open":"closed"}>{q.stale?"Last received":marketState(q)}</strong> · {when} IST</span>
         {previous>0&&<span>Previous close {unit}{fmt(previous)}</span>}
         {q.low!=null&&q.high!=null&&<span>Day low {unit}{fmt(q.low)} · Day high {unit}{fmt(q.high)}</span>}
         <small>Yahoo Finance · {q.stale?"Refresh failed · Retrying": "Checks every 15 seconds"} · May be delayed</small>

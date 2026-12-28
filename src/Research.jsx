@@ -2,12 +2,12 @@ import {useStatements,JumpLinks,Analysis,Peers,sectorPeers} from "./Company"
 import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
 import Quote from "./Quote"
+import {ShareForecast} from "./Forecast.jsx"
 import {useState,useEffect,useMemo} from "react"
 import {Play,ChevronDown,Plus,X,History,ArrowUpRight,ArrowDownRight,RotateCcw} from "lucide-react"
 import {fmt,pct,day,tone,load,useData,ErrorBox,Disclaimer,reduced} from "./common"
 import {Chart,Ranges,colors} from "./Charts"
 
-const percent=n=>fmt(n*100,2)+"%"
 function Meter({row}){
   if(!row)return <section><h3>Estimate unavailable</h3><p>The model needs at least 61 consecutive price sessions with valid volume and market data. A recent listing, gap or extreme price change can interrupt that history.</p></section>
   const [date,p,vol,reasons]=row
@@ -26,7 +26,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
   const {data,error}=useData(s.file)
   const {data:next}=useData("next-india.json")
   const position=next?.rows.findIndex(r=>r[0]===s.symbol)??-1
-  const [range,setRange]=useState("6M"), [at,pick]=useState(""),[step,setStep]=useState(0)
+  const [range,setRange]=useState("1D"), [at,pick]=useState(""),[step,setStep]=useState(0)
   const reports=useStatements(s.symbol,status?.statements)
   const peers=useMemo(()=>sectorPeers(stocks,s),[stocks,s])
   const row=data?.forecasts.findLast(r=>r[0]===s.date)
@@ -80,8 +80,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
         <Analysis stock={s} bars={bars} data={reports} replay={!!at}/>
         {!at&&(data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
         {!at&&position>=0&&next.asOf===s.date&&<section>
-          <h3>Next session</h3><small>Based on the {day(s.date)} close · An estimate, not a guarantee</small><p>{percent(next.rows[position][1])} chance of a higher close · Rank {fmt(position+1,0)} of {fmt(next.rows.length,0)} Indian listings</p>
-          <a className="link" href="#next">See next-session rankings →</a>
+          <ShareForecast stock={s} data={next} probability={next.rows[position][1]} enabled={!!status}/>
           <Disclaimer/>
         </section>}
       </div>

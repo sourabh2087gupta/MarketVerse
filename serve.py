@@ -79,7 +79,8 @@ def instruments():
 
 def snapshot(key):
     from pipeline.exchange import request,IST
-    ticker=tickers[key]
+    from pipeline.benchmarks import MARKETS
+    ticker=key if key in MARKETS else tickers[key]
     now=time.monotonic()
     if ticker in cache and now-cache[ticker][0]<14:
         return cache[ticker][1]
@@ -89,7 +90,9 @@ def snapshot(key):
         raw=request("https://query1.finance.yahoo.com/v8/finance/chart/"+quote(ticker,safe="")+"?interval=1m&range=1d")
         item=json.loads(raw)["chart"]["result"][0]
         meta=item["meta"]
-        if meta["symbol"].upper()!=ticker.upper() or meta["currency"]!=("USD" if key.startswith("US:") else "INR"):
+        if meta["symbol"].upper()!=ticker.upper():
+            raise ValueError("Unmatched quote")
+        if key not in MARKETS and meta["currency"]!=("USD" if key.startswith("US:") else "INR"):
             raise ValueError("Unmatched quote")
         price=float(meta["regularMarketPrice"])
         if not math.isfinite(price) or price<=0:
@@ -102,6 +105,12 @@ def snapshot(key):
         hours=meta.get("currentTradingPeriod",{}).get("regular",{})
         if hours.get("start") and hours.get("end"):
             result["sessionOpen"]=hours["start"]<=time.time()<hours["end"]
+            result["sessionEnd"]=hours["end"]
+            result["sessionStart"]=hours["start"]
+        if key in MARKETS:
+            values=item.get("indicators",{}).get("quote",[{}])[0].get("close",[])
+            closes=[v for v in values if isinstance(v,(int,float)) and math.isfinite(v) and v>0]
+            result["spark"]=closes[::max(1,len(closes)//40)][-45:]+[price] if closes else []
         previous=meta.get("chartPreviousClose")
         if isinstance(previous,(int,float)) and math.isfinite(previous) and previous>0:
             result["previousClose"]=previous
@@ -244,8 +253,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             data=intraday(ticker)
         elif url.path in ("/api/quote", "/api/statements"):
+            from pipeline.benchmarks import MARKETS
             key=parse_qs(url.query).get("symbol",[""])[0]
-            if key not in tickers:
+            if key not in tickers and not (url.path=="/api/quote" and key in MARKETS):
                 self.send_error(404)
                 return
             if url.path=="/api/statements":
@@ -258,6 +268,7 @@ class Handler(SimpleHTTPRequestHandler):
         body=json.dumps(data,allow_nan=False).encode()
         self.send_response(200)
         self.send_header("Content-Type","application/json")
+        self.send_header("Cache-Control","no-store")
         self.send_header("Content-Length",str(len(body)))
         self.end_headers()
         try:

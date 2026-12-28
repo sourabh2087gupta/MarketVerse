@@ -47,12 +47,17 @@ function App(){
     window.addEventListener("hashchange",change)
     return ()=>window.removeEventListener("hashchange",change)
   },[])
-  const loading=<div className="center">Loading MarketVerse…</div>
+  const [slow,waited]=useState(false)
+  useEffect(()=>{
+    const timer=setTimeout(()=>waited(true),9000)
+    return ()=>clearTimeout(timer)
+  },[])
+  const loading=<div className="center">{slow?<div>Connecting to MarketVerse… The free server may take a minute to start. <button className="btn" onClick={()=>location.reload()}>Retry</button></div>:"Loading MarketVerse…"}</div>
   if(error)return <ErrorBox/>
   if(!data)return loading
   return <Backdrop dashboard={Boolean(route)}>
     {route?<Suspense fallback={loading}><Dashboard data={data} route={route} status={status}/></Suspense>:
-      <Intro data={data} enter={path=>location.hash=path||"dashboard"}/>}
+      <Intro enabled={!!status} data={data} enter={path=>location.hash=path||"dashboard"}/>}
   </Backdrop>
 }
 createRoot(document.getElementById("root")).render(<App/>)

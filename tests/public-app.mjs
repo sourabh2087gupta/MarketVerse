@@ -26,7 +26,7 @@ try{
     page.on("pageerror",e=>errors.push(e.message))
     page.setDefaultTimeout(35000)
     if(server)await page.route("**/api/quote?*",route=>route.fulfill({json:{
-      price:1226.40,previousClose:1228.80,low:1220.10,high:1237.70,asOf:"2026-12-28T12:29:00+05:30",sessionDate:"2026-12-28"
+      price:1226.40,previousClose:1228.80,low:1220.10,high:1237.70,asOf:"2026-12-28T12:29:00+05:30",sessionDate:"2026-12-28",sessionOpen:true
     }}))
     await page.addInitScript(()=>window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();e.stopImmediatePropagation()}))
     const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:100000})
@@ -40,6 +40,7 @@ try{
     await page.getByText("Enter Dashboard").click()
     await page.waitForSelector(".chart canvas")
     if(server){
+      await expect(page.locator(".latestQuote")).toContainText("Market open")
       await expect(page.locator(".quote-panel .price")).toContainText("₹1,226.40")
       await expect(page.locator(".quote-panel .price em")).toHaveText("-0.20%")
       await expect(page.locator(".latestQuote")).toContainText("Previous close ₹1,228.80")

@@ -57,6 +57,8 @@ try{
  await btn("US-listed sample").click()
  await expect(p.locator(".radar thead")).toContainText("$")
  await p.getByRole("button",{name:/Preview candles for/}).first().click()
+ await expect(btn("1D")).toHaveAttribute("aria-pressed","true")
+ await btn("6M").click()
  await expect(p.locator("dialog .ma-switches button[aria-pressed=true]")).toHaveCount(0)
  await btn("50 SMA").click()
  await expect(p.locator("dialog .ma-switches button[aria-pressed=true]")).toHaveCount(1)

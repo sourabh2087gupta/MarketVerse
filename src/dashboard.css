@@ -161,4 +161,25 @@ summary{cursor:pointer}
 .chance-line{margin:6px 0 0 auto;width:80px;height:4px;border-radius:4px;overflow:hidden;background:#314052}
 .chance-line b{display:block;background:var(--mint);height:100%}
 @media(max-width:940px){.globe-panel{order:-1}.globe-panel .planet{height:min(65vw,440px)}.rank-summary{grid-template-columns:1fr 1fr}}
-@media(max-width:620px){.globe-panel .planet{height:78vw}.matches .series{display:block}.matches .quote{min-width:88px}.lookup .sizes{gap:5px}.dashboard .matches{min-height:88px}.rank-summary{gap:12px}.dashboard .rank-summary h2{font-size:24px}.dashboard .rank-summary h3{font-size:15px}.ranks td small{max-width:140px}.ranks td,.ranks th{padding:10px 5px}.ranks td:nth-child(3),.ranks th:nth-child(3),.ranks td:nth-child(4),.ranks th:nth-child(4),.ranks td:nth-child(5),.ranks th:nth-child(5){display:none}.ranks td:nth-child(2) button:before{content:attr(data-venue);color:#96a8ba}.rankfilters label{width:100%}.rankfilters input{flex:1;min-width:0}}
+@media(max-width:620px){.globe-panel .planet{height:78vw}.matches .series{display:block}.matches .quote{min-width:88px}.lookup .sizes{gap:5px}.dashboard .matches{min-height:88px}.rank-summary{gap:12px}.dashboard .rank-summary h2{font-size:24px}.dashboard .rank-summary h3{font-size:15px}.ranks td small{max-width:140px}.ranks td,.ranks th{padding:10px 5px}.rankfilters label{width:100%}.rankfilters input{flex:1;min-width:0}}
+
+@media(max-width:620px){
+  .ranks .scroll table,.ranks .scroll tbody{display:block;width:100%}
+  .ranks .scroll thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .ranks .scroll tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;
+    border:1px solid var(--stroke);border-radius:12px;padding:11px;margin:0 0 12px;gap:10px;background:#091824}
+  .ranks .scroll td{display:block;min-width:0;padding:0;border:none;white-space:normal;text-align:left;overflow-wrap:anywhere;font-size:13px}
+  .ranks .scroll td small{max-width:none;white-space:normal;overflow:visible;line-height:1.35}
+  .ranks .scroll td:first-child{position:absolute;top:12px;right:12px;color:#96afc0}
+  .ranks .scroll td:first-child:before{content:"#";font-size:12px}
+  .ranks .scroll td:nth-child(2){grid-column:1/-1;padding-right:24px}
+  .ranks .scroll td:nth-child(3){grid-column:1/-1;color:#94afbf}
+  .ranks .scroll td:nth-child(3) .spark{width:80px;height:26px}
+  .ranks .scroll td:nth-child(n+4){border-top:1px solid var(--stroke);padding-top:8px}
+  .ranks .scroll td:nth-child(n+4):before{display:block;color:#a4bdcd;font-size:11px;margin-bottom:5px}
+  .ranks .scroll td:nth-child(4):before{content:"Saved close"}
+  .ranks .scroll td:nth-child(5):before{content:"Closing forecast"}
+  .ranks .scroll td:nth-child(6):before{content:"Latest quote"}
+  .ranks .scroll td:nth-child(7):before{content:"Following session"}
+  .ranks .scroll td[colspan]{grid-column:1/-1}
+}

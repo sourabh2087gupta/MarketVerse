@@ -2,7 +2,8 @@ import {useEffect,useState,useMemo,useRef} from "react"
 import {Canvas,useFrame} from "@react-three/fiber"
 import {RotateCcw,Minus,Plus} from "lucide-react"
 import * as T from "three"
-import {fmt,pct,day,Spark,tone,webgl,reduced} from "./common"
+import {marked,useQuotes} from "./marketQuotes"
+import {fmt,pct,Spark,tone,webgl,reduced} from "./common"
 
 function point(lon,lat,r=2){
   const a=lon*Math.PI/180,b=lat*Math.PI/180
@@ -64,7 +65,9 @@ function Earth({world,markers,land,view}){
     <lineSegments geometry={lines}><lineBasicMaterial color="#4fcdcf"/></lineSegments>
   </group>
 }
-export default function World({world}){
+export default function World({world:base,enabled}){
+  const quotes=useQuotes(base.map(s=>s.symbol),enabled)
+  const world=useMemo(()=>base.map(s=>marked(s,quotes[s.symbol])),[base,quotes])
   const [selected,select]=useState(world[0].symbol), [land,set]=useState(null), [gl]=useState(webgl)
   const active=world.find(s=>s.symbol===selected)||world[0]
   const markers=useRef([])
@@ -118,10 +121,10 @@ export default function World({world}){
     if(dir){turn(...dir);e.preventDefault()}
   }
   useEffect(()=>{fetch("./land.json").then(r=>r.json()).then(set).catch(()=>set(null))},[])
-  return <><h1>Global pulse</h1><p>{gl&&land?"Hover or tap a dot to see the last close. Drag or use the arrow keys to rotate. ":""}Select a market, then choose Open chart for its price history.</p>
+  return <><h1>Global pulse</h1><p>{gl&&land?"Hover or tap a dot to see the latest available price. Drag or use the arrow keys to rotate. ":""}Select a market, then choose Open chart for its price history.</p>
     <section className="world"><div>
       {world.map(s=><button key={s.symbol} aria-pressed={active===s} className={active===s?"chosen":preview===s.symbol?"previewing":""} onClick={()=>pick(s)}>
-        <div>{s.name}<small>{day(s.date)}</small></div><Spark stock={s}/><div>{fmt(s.price)}<small className={direction(s.move)}>{pct(s.move)}</small></div>
+        <div>{s.name}<small>{s.stamp}</small></div><Spark stock={s}/><div>{fmt(s.price)}<small className={direction(s.move)}>{pct(s.move)}</small></div>
       </button>)}</div>
       <div className="globe-panel">
         <div className="planet" tabIndex={0} role="region" aria-label="Interactive globe"
@@ -136,8 +139,8 @@ export default function World({world}){
               onClick={()=>pick(s,true)}>
               {preview===s.symbol&&<span role="tooltip" className="market-tip">
                 <b>{s.name}</b> · {places[s.symbol]}
-                <span>Close {fmt(s.price)} <em className={direction(s.move)}>{pct(s.move)}</em></span>
-                <small>{day(s.date)}</small>
+                <span>Price {fmt(s.price)} <em className={direction(s.move)}>{pct(s.move)}</em></span>
+                <small>{s.stamp}</small>
               </span>}
             </button>)}
           </>:<Spark stock={active}/>}

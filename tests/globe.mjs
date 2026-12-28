@@ -22,7 +22,7 @@ try{
       await expect(chart).toContainText("S&P 500")
       await pin("Nasdaq").click()
     }
-    await expect(tip).toContainText(/Nasdaq.*New York.*Close.*%/)
+    await expect(tip).toContainText(/Nasdaq.*New York.*Price.*%/)
     await expect(chart).toHaveAttribute("href","#index/%5EIXIC")
     await page.locator(".globe-panel").screenshot({path:".cache/globe-"+(phone?"phone":"desktop")+".png"})
     await page.locator(".world button").filter({hasText:"Nikkei"}).first().click()

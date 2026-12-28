@@ -4,9 +4,10 @@ import {gsap} from "gsap"
 import {Logo,Spark,day,fmt,pct,tone,reduced,webgl} from "./common"
 import {landscape,paint,drawFlat} from "./art"
 import Install from "./Install"
+import {marked,useQuotes} from "./marketQuotes"
 const Skyline=lazy(()=>import("./Skyline"))
 
-export default function Intro({data,enter}){
+export default function Intro({data,enter,enabled}){
   const [global,setGlobal]=useState(false), [focus,setFocus]=useState(null)
   const [gl,setGl]=useState(webgl), [size,resize]=useState([innerWidth,innerHeight])
   const backdrop=useRef(), fallback=useRef(), pointer=useRef({x:0,y:0}), start=useRef(), page=useRef()
@@ -49,6 +50,8 @@ export default function Intro({data,enter}){
     gsap.to(".intro-ui",{autoAlpha:0,y:-15,duration:.35})
     gsap.to(motion.current,{leave:1,duration:1.05,ease:"power2.inOut",onComplete:()=>enter(path)})
   }
+  const ticker=data.markets.filter(s=>s.region===(global?"Global":"India")).slice(0,5)
+  const quotes=useQuotes(ticker.map(s=>s.symbol),enabled)
   const s=focus?.stock
   const positive=stocks.filter(s=>s.move>0).length
   return <main className="intro" ref={page} onWheel={e=>{if(Math.abs(e.deltaY)>10)setGlobal(e.deltaY>0)}}
@@ -84,7 +87,7 @@ export default function Intro({data,enter}){
       <div className="breadth"><Globe2 size={17}/>{global?"World":"Nifty 50"}<i/><span className="green"><MoveUpRight size={14}/>{positive} up</span><span className="red"><MoveDownRight size={14}/>{stocks.filter(s=>s.move<0).length} down</span></div>
     </div>
     <div className="ticker intro-ui">
-      {data.markets.filter(s=>s.region===(global?"Global":"India")).slice(0,5).map(s=><button key={s.symbol} onClick={()=>enter("index/"+encodeURIComponent(s.symbol))}><div><strong>{s.symbol==="^DJI"?"Dow Jones":s.name}</strong><div>{fmt(s.price)} <em className={tone(s.move)}>{pct(s.move)}</em></div></div><Spark stock={s}/></button>)}
+      {ticker.map(s=>marked(s,quotes[s.symbol])).map(s=><button key={s.symbol} onClick={()=>enter("index/"+encodeURIComponent(s.symbol))}><div><strong>{s.symbol==="^DJI"?"Dow Jones":s.name}</strong><div>{fmt(s.price)} <em className={tone(s.move)}>{pct(s.move)}</em></div></div><Spark stock={s}/></button>)}
     </div>
   </main>
 }

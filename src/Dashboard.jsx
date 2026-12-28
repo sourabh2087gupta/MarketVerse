@@ -122,12 +122,12 @@ export default function Dashboard({data,route,status}){
       {data.missingExchange&&<p>Only the NSE main directory is available. Refresh to retry BSE and SME data.</p>}
       {section==="watchlist"&&<Watchlist data={data} open={open} watch={watch} add={()=>show("watchlist")}/>}
       {section==="trends"&&<TrendRadar data={data} open={open} intraday={status?.intraday}/>}
-      {section==="next"&&<Ranking stocks={data.stocks} open={open}/>}
-      {section==="dashboard"&&<Indices markets={data.markets} open={open}/>}
+      {section==="next"&&<Ranking enabled={!!status} stocks={data.stocks} open={open}/>}
+      {section==="dashboard"&&<Indices intraday={status?.intraday} markets={data.markets} open={open}/>}
       {section==="index"&&(market?<MarketDetail market={market} intraday={status?.intraday} compare={()=>show("peer")}/>:<p>Index unavailable. <a className="link" href="#dashboard">Back to overview</a></p>)}
       {["dashboard","share"].includes(section)&&<Share key={stock.symbol} stocks={data.stocks} open={open} pair={s=>{setGroup([stock,s]);navigate("compare")}} compare={()=>show("peer")} watch={watch} stock={stock} status={status} choose={()=>show("share")}/>}
       {section==="map"&&<MapView data={data} open={open}/>}
-      {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World world={data.world}/></Suspense>}
+      {section==="world"&&<Suspense fallback={<p>Loading globe…</p>}><World enabled={!!status} world={data.world}/></Suspense>}
       {section==="compare"&&<Compare intraday={status?.intraday} group={group} replace={index=>show({replace:index})} remove={s=>setGroup(group.filter(t=>t!==s))} add={()=>show("compare")}/>}
       {section==="credits"&&<section>
         <h1>Credits</h1>

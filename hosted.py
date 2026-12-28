@@ -65,7 +65,7 @@ def create_app():
         ticker=serve.tickers.get(key)
         if action=="intraday" and (key in MARKETS or ticker):
             return intraday(key if key in MARKETS else ticker)
-        if ticker and action=="quote":
+        if (ticker or key in MARKETS) and action=="quote":
             return serve.snapshot(key)
         if ticker and action=="statements":
             return statements(ticker)

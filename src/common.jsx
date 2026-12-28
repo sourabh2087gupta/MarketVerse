@@ -7,8 +7,18 @@ export const tone=n=>n<0?"red":"green"
 export const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches
 export const webgl=()=>{try{return Boolean(document.createElement("canvas").getContext("webgl2"))}catch{return false}}
 const cache=new Map()
+async function readMarketData(file){
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      const res=await fetch("./data/"+encodeURIComponent(file),{cache:"no-cache"})
+      if(res.status<500&&res.status!==429)return res
+    }catch{/* Retry a disconnected or waking server. */}
+    await new Promise(done=>setTimeout(done,1000*(attempt+1)))
+  }
+  throw Error(file)
+}
 export function load(file){
-  if(!cache.has(file))cache.set(file,fetch("./data/"+encodeURIComponent(file)).then(r=>{
+  if(!cache.has(file))cache.set(file,readMarketData(file).then(r=>{
     if(!r.ok)throw Error(file)
     return r.json().then(data=>{
       if(/^(BSE|SME)-/.test(file)&&data.bars&&data.featureVersion!==2)
@@ -32,7 +42,7 @@ export {default as Logo} from "./Brand"
 export function Spark({stock:s}){
   const a=s.spark, min=Math.min(...a),range=Math.max(...a)-min||1
   const points=a.map((n,i)=>[i*100/(a.length-1),28-26*(n-min)/range]).join(" ")
-  return <svg className={"spark "+tone(s.move)} viewBox="0 0 100 32" preserveAspectRatio="none" aria-label="30-session close history">
+  return <svg className={"spark "+tone(s.move)} viewBox="0 0 100 32" preserveAspectRatio="none" aria-label={s.quote?.spark?.length>1?"Intraday prices":"30-session close history"}>
     <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round"/>
   </svg>
 }

@@ -1,3 +1,19 @@
+.indices .markets button{flex-wrap:wrap}
+.indices .markets button>div{display:contents}
+.indices .markets button>div>*{flex-basis:100%}
+.indices .markets button .spark{position:absolute;right:12px;top:34%}
+.indices .markets .index-stamp{font:500 11px var(--display);letter-spacing:0;color:#a5bac9;margin-top:4px}
+.index-stamp b{font-weight:500}
+.index-stamp .open{color:var(--mint)}
+.latestQuote strong.closed{color:#b3c7d4}
+.rank-options{display:flex;flex-wrap:wrap;gap:12px}
+.rank-options label{display:grid;gap:6px;color:#aec4d1;font-size:12px}
+.rank-options select{color:#e8f5fa;background:#0c202c;border:1px solid var(--stroke);border-radius:8px;font:600 13px var(--display);padding:9px 12px}
+.direction small,.ranks td small{display:block;margin-top:4px;white-space:nowrap;font-size:12px}
+.ranks td:nth-child(2) small{white-space:normal;min-width:140px}
+.dashboard .risk-flag{color:#ffcd70}
+.direction strong{font-family:var(--display)}
+@media(max-width:580px){.rank-options label,.rank-options select{width:100%}.ranks .scroll{margin-inline:-6px}}
 .indices>.subhead{justify-content:start;margin-bottom:13px;gap:16px}
 .indices h2{font:600 21px var(--display);letter-spacing:-.04em}
 .indices .all-markets{margin-left:auto;color:var(--mint);font-size:13px;font-weight:600}

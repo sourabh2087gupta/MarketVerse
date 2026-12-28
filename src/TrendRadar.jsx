@@ -15,7 +15,7 @@ const size=25
 function Preview({stock:s,close,unit,intraday}){
   const dialog=useRef(null)
   const {data,error}=useData(s.file||s.chartFile)
-  const [range,setRange]=useState("6M")
+  const [range,setRange]=useState("1D")
   useEffect(()=>{dialog.current.showModal()},[])
   return <dialog className="trend-chart" ref={dialog} onClose={close} aria-label="Candle preview">
     <div className="subhead">

@@ -25,15 +25,19 @@ function DayChart({bars,comp,line,symbols,intraday}){
     async function refresh(){
       if(document.hidden||busy)return
       busy=true
+      const attempt=new AbortController()
+      const cancel=()=>attempt.abort()
+      controller.signal.addEventListener("abort",cancel)
+      const timer=setTimeout(cancel,14000)
       try{
         const items=await Promise.all(JSON.parse(keys).map(async symbol=>{
-          const r=await fetch("./api/intraday?symbol="+encodeURIComponent(symbol),{signal:controller.signal,cache:"no-store"})
+          const r=await fetch("./api/intraday?symbol="+encodeURIComponent(symbol),{signal:attempt.signal,cache:"no-store"})
           if(!r.ok)throw Error()
           return {...await r.json(),symbol}
         }))
         if(!controller.signal.aborted)save(items)
       }catch{if(!controller.signal.aborted)save([])}
-      finally{busy=false}
+      finally{busy=false;clearTimeout(timer);controller.signal.removeEventListener("abort",cancel)}
     }
     refresh()
     const timer=setInterval(refresh,30000)
