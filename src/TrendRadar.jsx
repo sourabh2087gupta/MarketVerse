@@ -4,7 +4,7 @@ import {fmt,pct,day,useData} from "./common"
 import {averages} from "./priceHistory"
 import {PriceChart} from "./Session"
 import {Ranges} from "./Charts"
-import Quote from "./Quote"
+import Quote,{useQuote} from "./Quote"
 import {screen,groupListings} from "./trends"
 import "./trends.css"
 
@@ -16,6 +16,7 @@ function Preview({stock:s,close,unit,intraday}){
   const dialog=useRef(null)
   const {data,error}=useData(s.file||s.chartFile)
   const [range,setRange]=useState("1D")
+  const quote=useQuote(unit==="$"?"US:"+s.symbol:s.symbol,!!intraday)
   useEffect(()=>{dialog.current.showModal()},[])
   return <dialog className="trend-chart" ref={dialog} onClose={close} aria-label="Candle preview">
     <div className="subhead">
@@ -23,9 +24,9 @@ function Preview({stock:s,close,unit,intraday}){
       <button aria-label="Close chart" onClick={()=>dialog.current.close()}><X size={22}/></button>
     </div>
     <p>{s.name}{data&&" · History from "+day(data.bars[0][0])}</p>
-    <Quote stock={s} unit={unit} enabled={!!intraday} bars={data?.bars}><Ranges range={range} set={setRange}/></Quote>
+    <Quote quote={quote} unit={unit} enabled={!!intraday} bars={data?.bars}><Ranges range={range} set={setRange}/></Quote>
     {error?<p>Chart unavailable.</p>:data?
-      <PriceChart setRange={setRange} intraday={intraday} bars={data.bars} unit={unit} range={range} symbol={unit==="$"?"US:"+s.symbol:s.symbol}/>:<p>Loading prices…</p>}
+      <PriceChart quote={quote} setRange={setRange} intraday={intraday} bars={data.bars} unit={unit} range={range} symbol={unit==="$"?"US:"+s.symbol:s.symbol}/>:<p>Loading prices…</p>}
   </dialog>
 }
 

@@ -5,8 +5,7 @@ export function useQuote(symbol,enabled){
   return useQuotes([symbol],enabled,15000,true)[symbol]
 }
 
-export default function Quote({stock,enabled=true,bars=[],unit="₹",children}){
-  const q=useQuote(unit==="$"?"US:"+stock.symbol:stock.symbol,enabled)
+export default function Quote({quote:q,enabled=true,bars=[],unit="₹",children}){
   const last=bars.at(-1)
   const current=q?.price&&(!last||q.sessionDate>=last[0]||(!q.sessionDate&&q.asOf.slice(0,10)>=last[0]))
   const price=current?q.price:last?.[4]

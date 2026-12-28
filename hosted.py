@@ -66,7 +66,7 @@ def create_app():
         if action=="intraday" and (key in MARKETS or ticker):
             return intraday(key if key in MARKETS else ticker)
         if (ticker or key in MARKETS) and action=="quote":
-            return serve.snapshot(key)
+            return serve.snapshot(key,request.args.get("session")=="1")
         if ticker and action=="statements":
             return statements(ticker)
         abort(404)

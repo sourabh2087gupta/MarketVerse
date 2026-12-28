@@ -1,0 +1,43 @@
+.dashboard .forecast-overview{display:grid;grid-template-columns:minmax(185px,1fr) minmax(320px,2fr);gap:26px;align-items:center;background:linear-gradient(100deg,#10343bd9,#0a1927f5 65%)}
+.forecast-overview h2{font:600 25px var(--display);letter-spacing:-.04em;margin:5px 0}
+.forecast-overview .feed-status{font:600 13px var(--display);display:flex;align-items:center;gap:7px}
+.feed-status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.forecast-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.forecast-counts button{display:flex;flex-direction:column;align-items:flex-start;padding:8px 10px;font-size:12px;color:#b2c4d6;border-radius:10px;border:1px solid transparent}
+.forecast-counts button[aria-pressed=true]{border-color:#71ebd063;background:#1a393e;color:#effffc}
+.forecast-counts strong{font:600 21px var(--display)}
+.balance,.odds{display:flex;overflow:hidden;gap:2px;background:transparent;border-radius:9px}
+.balance{height:6px;margin:10px 0 5px}
+.balance i,.odds i{background:#7d93a5;flex:none}
+.balance .rise,.odds .rise{background:#42e4bc}
+.balance .fall,.odds .fall{background:#ff647e}
+.odds{height:4px;width:104px;max-width:100%;margin:7px 0 1px auto;gap:0}
+.direction{display:inline-block;text-align:left;min-width:104px;max-width:100%}
+.direction small{font-variant-numeric:tabular-nums}
+.ranks .rank-options{align-items:end;margin-bottom:15px}
+.rank-options .quiet-filter{display:flex;flex-direction:row;align-items:center;gap:7px;min-height:38px;cursor:pointer}
+.quiet-filter input{accent-color:var(--mint);width:16px;height:16px}
+.ranks .forecast-note{font-size:13px;margin:12px 0;line-height:1.55}
+.rank-pages{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0}
+.rank-pages button:disabled{opacity:.4;cursor:default}
+.rank-pages .btn{padding:9px 12px;font-size:13px}
+.ranks .rank-options select{max-width:100%}
+.ranks .rankfilters{margin:12px 0}
+.ranks .rankfilters input{max-width:100%}
+@media(max-width:780px){
+ .dashboard .forecast-overview{grid-template-columns:1fr;gap:14px;padding:15px}
+ .forecast-overview .forecast-session{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;justify-content:space-between}
+ .forecast-session>small{width:100%}
+ .forecast-overview h2{font-size:20px;margin:0}
+ .forecast-counts button{padding:7px 4px;align-items:center;font-size:11px}
+ .forecast-counts strong{font-size:17px}
+ .forecast-counts{gap:2px}
+ .ranks .rank-options{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:9px}
+ .ranks .rank-options label{min-width:0}
+ .ranks .rank-options select{font-size:12px;padding:9px 5px;min-width:0}
+ .rank-options .quiet-filter{grid-column:1/-1;min-height:23px}
+ .rank-pages .btn{font-size:12px;padding:8px}
+ .direction{min-width:0;width:108px}
+ .odds{margin-left:0}
+ .ranks .rank-pages small{font-size:11px}
+}

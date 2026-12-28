@@ -6,18 +6,19 @@ export function Direction({up,down}){
   const label=signal(up,down)
   return <div className="direction">
     <strong className={label==="Up"?"green":label==="Down"?"red":""}>{label}</strong>
+    {down!=null&&<div className="odds" aria-hidden="true"><i className="rise" style={{width:up*100+"%"}}/><i style={{width:Math.max(0,1-up-down)*100+"%"}}/><i className="fall" style={{width:down*100+"%"}}/></div>}
     <small>↑ {fmt(up*100,1)}%{down!=null&&" · ↓ "+fmt(down*100,1)+"%"}</small>
   </div>
 }
 
-export function Nowcast({stock:s,data,quote:q}){
+export function Nowcast({stock:s,data,quote:q,enabled}){
   const next=scenario(data,s,q)
   const valid=q?.price&&q.sessionDate>=data.asOf
   const move=valid&&q.previousClose?100*(q.price/q.previousClose-1):null
   return <>
     <td>{valid?<>{fmt(q.price)} {move!=null&&<span className={tone(move)}>{pct(move)}</span>}
-      <small>{q.stale?"Delayed":q.sessionOpen?clockTime(q):day(q.sessionDate)}</small></>:q?"Unavailable":"Checking…"}</td>
-    <td>{next?<Direction {...next}/>:<small>{!q?"Checking…":q.stale?"Quote unavailable":q.sessionOpen===false?"Market closed":"Needs a fresh quote"}</small>}</td>
+      <small>{q.stale?"Delayed":q.sessionOpen?clockTime(q):day(q.sessionDate)}</small></>:!enabled||q?"Unavailable":"Checking…"}</td>
+    <td>{next?<Direction {...next}/>:<small>{!enabled?"Saved prices":!q?"Checking…":q.stale?"Quote unavailable":q.sessionOpen===false?"Market closed":"Needs a fresh quote"}</small>}</td>
   </>
 }
 

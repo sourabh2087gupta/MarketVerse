@@ -7,15 +7,16 @@ let active=0
 function drain(){
   while(active<2&&queue.length){
     active++
-    const {symbol,resolve,reject}=queue.shift()
+    const {symbol,priority,resolve,reject}=queue.shift()
     const ctrl=new AbortController()
     const timeout=setTimeout(()=>ctrl.abort(),12000)
-    fetch("./api/quote?symbol="+encodeURIComponent(symbol),{signal:ctrl.signal,cache:"no-store"})
+    fetch("./api/quote?symbol="+encodeURIComponent(symbol)+(priority?"&session=1":""),{signal:ctrl.signal,cache:"no-store"})
       .then(r=>{if(!r.ok)throw Error();return r.json()})
       .then(q=>{
         if(!(q.price>0)||!Number.isFinite(Date.parse(q.asOf)))throw Error()
         const old=cache.get(symbol)
         if(old&&Date.parse(old.quote.asOf)>Date.parse(q.asOf))throw Error()
+        if(!q.open&&old?.quote.sessionDate===q.sessionDate)q.open=old?.quote.open
         cache.set(symbol,{quote:q,time:Date.now()})
         resolve(q)
       }).catch(reject).finally(()=>{
@@ -28,10 +29,10 @@ function drain(){
 }
 export function requestQuote(symbol,priority=false){
   const recent=cache.get(symbol)
-  if(recent&&Date.now()-recent.time<13500)return Promise.resolve(recent.quote)
+  if(recent&&Date.now()-recent.time<13500&&(!priority||recent.quote.open))return Promise.resolve(recent.quote)
   if(!pending.has(symbol)){
     pending.set(symbol,new Promise((resolve,reject)=>{
-      queue[priority?"unshift":"push"]({symbol,resolve,reject})
+      queue[priority?"unshift":"push"]({symbol,priority,resolve,reject})
       drain()
     }))
   }

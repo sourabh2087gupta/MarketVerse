@@ -68,7 +68,7 @@ export function MarketDetail({market,intraday,compare}){
       </div>
       <div className="subhead detail-periods"><small>{latest.quote?marketState(latest.quote)+" · "+day(latest.quote.sessionDate)+" · "+clockTime(latest.quote)+" · May be delayed":latest.stamp}</small>
         <Ranges range={range} set={set}/></div>
-      <PriceChart bars={bars} range={range} compare={!full&&compare} unit={unit} intraday={intraday} symbol={market.symbol}/>
+      <PriceChart quote={quotes[market.symbol]} bars={bars} range={range} compare={!full&&compare} unit={unit} intraday={intraday} symbol={market.symbol}/>
     </section>
     <section className="index-stats">
       <div><div className="subhead"><h3>{short?"Available range":"52-week range"}</h3><small>Since {day(first)}</small></div>

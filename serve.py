@@ -77,13 +77,33 @@ def instruments():
     return symbols
 
 
-def snapshot(key):
+from functools import lru_cache
+
+
+@lru_cache(maxsize=512)
+def daily_open(ticker,session,zone):
+    """Read the daily open, which can differ from the first intraday trade."""
+    from pipeline.exchange import request
+    raw=request("https://query1.finance.yahoo.com/v8/finance/chart/"+quote(ticker,safe="")+"?interval=1d&range=5d")
+    item=json.loads(raw)["chart"]["result"][0]
+    if item["meta"]["symbol"].upper()!=ticker.upper():
+        raise ValueError("Unexpected daily symbol")
+    stamp=datetime.fromtimestamp(item["timestamp"][-1],zone)
+    value=item["indicators"]["quote"][0]["open"][-1]
+    if stamp.date().isoformat()!=session or not value or not math.isfinite(value) or value<=0:
+        raise ValueError("No matching session open")
+    return round(value,4)
+
+
+def snapshot(key,with_open=False):
     from pipeline.exchange import request,IST
     from pipeline.benchmarks import MARKETS
     ticker=key if key in MARKETS else tickers[key]
     now=time.monotonic()
-    if ticker in cache and now-cache[ticker][0]<14:
-        return cache[ticker][1]
+    cached=cache.get(ticker)
+    if cached and now-cached[0]<14:
+        if not with_open or not cached[1].get("price") or "open" in cached[1]:
+            return cached[1]
     if not quote_lock.acquire(timeout=2):
         return {"unavailable":True}
     try:
@@ -117,6 +137,15 @@ def snapshot(key):
         low,high=meta.get("regularMarketDayLow"),meta.get("regularMarketDayHigh")
         if all(isinstance(v,(float,int)) and math.isfinite(v) for v in (low,high)) and 0<low<=price<=high:
             result.update(low=low,high=high)
+        if with_open:
+            opening=meta.get("regularMarketOpen")
+            try:
+                if not opening:
+                    opening=daily_open(ticker,result["sessionDate"],zone)
+                if math.isfinite(opening) and 0<opening and result.get("low",0)<=opening<=result.get("high",math.inf):
+                    result["open"]=opening
+            except (OSError,ValueError,KeyError,IndexError,TypeError):
+                pass
     except Exception:
         result={"unavailable":True}
     finally:
@@ -262,7 +291,7 @@ class Handler(SimpleHTTPRequestHandler):
                 from pipeline.statements import statements
                 data=statements(tickers[key])
             else:
-                data=snapshot(key)
+                data=snapshot(key,parse_qs(url.query).get("session")==["1"])
         else:
             return super().do_GET()
         body=json.dumps(data,allow_nan=False).encode()

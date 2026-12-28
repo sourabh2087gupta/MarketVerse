@@ -2,26 +2,36 @@ import {useMemo,useState} from "react"
 import {ArrowUpRight,Search} from "lucide-react"
 import {day,fmt,pct,tone,useData,Disclaimer,Spark} from "./common"
 
-import {caps,orderRows} from "./forecast.js"
+import "./Ranking.css"
+import {caps,orderRows,signal} from "./forecast.js"
 import {Direction,Nowcast} from "./Forecast.jsx"
 import {marketState,useQuotes} from "./marketQuotes"
 
+const titles={Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
+const labels=["All","Up","Uncertain","Down"]
+const perPage=10
+
 export default function Ranking({stocks,open,enabled}){
+  const [direction,pick]=useState("All"),[quiet,hide]=useState(false)
   const [sort,order]=useState("size"),[cap,restrict]=useState("")
-  const [region,setRegion]=useState("india"),[filter,choose]=useState(""),[query,search]=useState(""),[limit,more]=useState(10)
+  const [region,setRegion]=useState("india"),[filter,choose]=useState(""),[query,search]=useState(""),[page,go]=useState(0)
   const {data,error}=useData("next-"+region+".json")
   const directory=useMemo(()=>new Map(stocks.map(s=>[s.symbol,s])),[stocks])
   const us=region==="us"
-  function reset(){search("");choose("");restrict("");order("size");more(10)}
+  function reset(){pick("All");hide(false);search("");choose("");restrict("");order("size");go(0)}
   const q=query.toUpperCase().trim()
-  const rows=useMemo(()=>orderRows(data?.rows.map(([symbol,p])=>{
+  const candidates=useMemo(()=>orderRows(data?.rows.map(([symbol,p])=>{
     const stock=us?{...data.companies[symbol],symbol}:directory.get(symbol)
     const [down,warning]=data.details?.[symbol]||[]
-    return {stock,p,down,warning}
-  }).filter(({stock:s})=>s&&(!cap||s.cap===cap)&&(!filter||(filter==="SME"?s.sme:(s.exchange||"NSE")===filter))&&
-    (!q||[s.symbol,s.name,s.code||""].join(" ").toUpperCase().includes(q)))||[],us&&sort==="size"?"up":sort),[data,directory,us,cap,filter,q,sort])
+    return {stock,p,down,warning,label:signal(p,down)}
+  }).filter(({stock:s,warning})=>s&&(!quiet||!warning)&&(!cap||s.cap===cap)&&(!filter||(filter==="SME"?s.sme:(s.exchange||"NSE")===filter))&&
+    (!q||[s.symbol,s.name,s.code||""].join(" ").toUpperCase().includes(q)))||[],us&&sort==="size"?"up":sort),[data,directory,us,cap,filter,q,sort,quiet])
   const key=s=>(us?"US:":"")+s.symbol
-  const liveKeys=rows.slice(0,Math.min(limit,10)).map(({stock})=>key(stock))
+  const counts=useMemo(()=>labels.map(l=>l==="All"?candidates.length:candidates.filter(r=>r.label===l).length),[candidates])
+  const rows=direction==="All"?candidates:candidates.filter(r=>r.label===direction)
+  const start=page*perPage
+  const visible=rows.slice(start,start+perPage)
+  const liveKeys=visible.map(({stock})=>key(stock))
   const reference=us?"^GSPC":"^NSEI"
   const quotes=useQuotes([reference,...liveKeys],enabled)
   const selected=quotes[reference]
@@ -31,40 +41,56 @@ export default function Ranking({stocks,open,enabled}){
       <div className="ranges">{[["india","India"],["us","US-listed sample"]].map(([key,label])=>
         <button key={key} className={key===region?"chosen":""} onClick={()=>{setRegion(key);reset()}}>{label}</button>)}</div>
     </div>
-    <p>The closing forecast starts at the saved close. While the market is open, the last column estimates the following session if today ends at the quoted price.</p>
+
     {error?<p>Next-session results are unavailable. Five-day results are still available on each Indian share page.</p>:!data?<p>Loading estimates…</p>:<>
-      <section className="rank-summary">
-        <div><small>Matching listings</small><h2>{fmt(rows.length,0)}</h2><small>{us?"US sample":"NSE and BSE"}</small></div>
-        <div><small>Last close</small><h2>{day(data.asOf)}</h2><small>{selected?marketState(selected):"Checking market…"}</small></div>
+      <section className="forecast-overview">
+        <div className="forecast-session">
+          <small>{us?"US sample":"NSE and BSE"} · Last close</small>
+          <h2>{day(data.asOf)}</h2>
+          <span className={"feed-status "+(selected?.sessionOpen&&!selected.stale?"green":"")}>{!enabled?"Saved prices":selected?marketState(selected):"Checking market…"}</span>
+        </div>
+        <div>
+          <div className="forecast-counts" role="group" aria-label="Filter by closing forecast">
+            {labels.map((label,i)=><button key={label} aria-pressed={direction===label} onClick={()=>{pick(label);go(0)}}>
+              <strong className={i===1?"green":i===3?"red":""}>{fmt(counts[i],0)}</strong>{label}</button>)}
+          </div>
+          <div className="balance" aria-hidden="true">{counts.slice(1).map((n,i)=>n>0&&<i key={i} className={["rise","","fall"][i]} style={{flexGrow:n}}/>)}</div>
+          <small>Select a direction to filter the closing forecasts.</small>
+        </div>
       </section>
       <section className="ranks">
-        <div className="subhead"><h3>{us?"US-listed":"Indian"} shares</h3><small>{fmt(data.rows.length,0)} eligible {us?"of "+Object.keys(data.companies).length+" US-listed companies":"Indian listings"}</small></div>
+        <div className="subhead"><h3>{us?"US-listed":"Indian"} shares</h3><small>{fmt(rows.length,0)} matches</small></div>
         <div className="subhead rankfilters">
-          {!us&&<div className="sizes">{["","NSE","BSE","SME"].map(v=><button key={v} className={v===filter?"active":""} onClick={()=>{choose(v);more(10)}}>{v||"All"}</button>)}</div>}
-          <label><Search size={15}/><input placeholder="Find in rankings" value={query} onChange={e=>{search(e.target.value);more(10)}}/></label>
+          {!us&&<div className="sizes">{["","NSE","BSE","SME"].map(v=><button key={v} className={v===filter?"active":""} onClick={()=>{choose(v);go(0)}}>{v||"All"}</button>)}</div>}
+          <label><Search size={15}/><input placeholder="Find in rankings" value={query} onChange={e=>{search(e.target.value);go(0)}}/></label>
         </div>
         <div className="rank-options">
-          {!us&&<label>Company size<select value={cap} onChange={e=>{restrict(e.target.value);more(10)}}>
+          {!us&&<label>Company size<select value={cap} onChange={e=>{restrict(e.target.value);go(0)}}>
             <option value="">All sizes</option>{caps.map(c=><option key={c}>{c}</option>)}</select></label>}
-          <label>Sort by<select value={us&&sort==="size"?"up":sort} onChange={e=>{order(e.target.value);more(10)}}>
+          <label>Sort by<select value={us&&sort==="size"?"up":sort} onChange={e=>{order(e.target.value);go(0)}}>
             {!us&&<option value="size">Large caps first</option>}
             <option value="up">Highest up probability</option>
             <option value="down">Highest down probability</option>
             <option value="name">Company name</option></select></label>
+          <label className="quiet-filter"><input type="checkbox" checked={quiet} onChange={e=>{hide(e.target.checked);go(0)}}/>Hide flagged shares</label>
         </div>
-        <p>Up and down are estimated probabilities. The remainder is unchanged. Below 55% in both directions is uncertain. Quotes may be delayed.</p>
+        <p className="forecast-note">The closing forecast uses the last close. The following session estimate assumes today ends at the latest quote. Below 55% in both directions, the model shows Uncertain. Quotes may be delayed.</p>
         <Disclaimer/>
         <div className="scroll"><table><thead><tr><th>#</th><th>Company</th><th>{us?"30 sessions":"Exchange"}</th><th>Saved close</th><th>Closing forecast</th><th>Latest · {us?"$":"₹"}</th><th>Following session</th></tr></thead>
-          <tbody>{rows.slice(0,limit).map(({stock:s,p,down,warning},i)=><tr key={s.symbol}>
-            <td>{i+1}</td><td>{us?<strong>{s.symbol}</strong>:<button className="link" data-venue={s.exchange||"NSE"} onClick={()=>open(s)}>{s.ticker||s.symbol}<ArrowUpRight size={14}/></button>}<small>{s.name}{!us&&" · "+s.cap}</small>{warning&&<small className="risk-flag">{warning}</small>}</td>
+          <tbody>{visible.map(({stock:s,p,down,warning},i)=><tr key={s.symbol}>
+            <td>{start+i+1}</td><td>{us?<strong>{s.symbol}</strong>:<button className="link" data-venue={s.exchange||"NSE"} onClick={()=>open(s)}>{s.ticker||s.symbol}<ArrowUpRight size={14}/></button>}<small>{s.name}{!us&&" · "+s.cap}</small>{warning&&<small className="risk-flag">{warning}</small>}</td>
             <td>{us?<Spark stock={s}/>:<>{s.exchange||"NSE"} {s.sme?"SME":""}</>}</td>
             <td>{us?"$":"₹"}{fmt(s.price)}<small className={tone(s.move)}>{pct(s.move)}</small></td>
             <td><Direction up={p} down={down}/></td>
-            {i<10?<Nowcast stock={s} data={data} quote={quotes[key(s)]}/>:<td colSpan={2}><small>Search to refresh this row</small></td>}
+            <Nowcast stock={s} data={data} quote={quotes[key(s)]} enabled={enabled}/>
           </tr>)}</tbody></table></div>
         {!rows.length&&<p>No eligible match. A model score needs 61 valid sessions, positive volume and the latest close.</p>}
-        {limit<rows.length&&<button className="btn" onClick={()=>more(limit+25)}>Show more</button>}
-        <details><summary>How to read these rankings</summary><p>The first ten results check quotes every 30 seconds. The intraday estimate uses the current move as a possible closing return. Quotes over 20 minutes old are excluded. {us?"The US model uses logistic regression and estimates flat days from their historical frequency.":"The Indian model uses boosted trees, trend, volume, turnover and repeated price moves. The size order uses company groups, then up probability."} Each model uses up to 420 sessions.</p>
+        {rows.length>perPage&&<div className="rank-pages">
+          <button className="btn" disabled={!page} onClick={()=>go(page-1)}>← Previous</button>
+          <small aria-live="polite">{start+1}–{start+visible.length} of {fmt(rows.length,0)}</small>
+          <button className="btn" disabled={start+perPage>=rows.length} onClick={()=>go(page+1)}>Next →</button>
+        </div>}
+        <details><summary>How to read these rankings</summary><p>Each page checks quotes every 30 seconds. The remainder after up and down is the estimated chance of an unchanged close. The intraday estimate uses the current move as a possible closing return. Quotes over 20 minutes old are excluded. The closing model is {titles[data.models?.close]||(us?"Logistic regression":"Boosted trees")}. The provisional model is {titles[data.models?.scenario]||(us?"Logistic regression":"Boosted trees")}. The daily job compares models using earlier sessions and checks them on 90 later sessions. Each model uses up to 420 sessions.</p>
         <p>{us?"This is a selected US-listed sample, including international companies.":"A company traded on both exchanges may appear twice. BSE and SME prices are unadjusted. Large price changes and trading gaps can exclude a share."} Past returns and the current roster can bias results. Model probabilities can be poorly calibrated.</p></details>
       </section>
     </>}

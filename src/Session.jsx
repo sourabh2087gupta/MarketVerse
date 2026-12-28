@@ -4,20 +4,29 @@ import {day,fmt,pct} from "./common"
 import {Chart,Ranges} from "./Charts"
 import {priceRange,averages} from "./priceHistory"
 import "./session.css"
+import {sessionRows} from "./sessionRows"
+import {clockTime} from "./marketQuotes"
 
-function Sessions({bars,unit}){
+function Sessions({bars,unit,quote}){
+  const {rows,kind}=sessionRows(bars,quote)
+  const label={trading:"In session",provisional:"Provisional",stale:"Last received",saved:"Last close"}[kind]
+  const pending=kind!=="saved"
   return <div className="session-wrap">
+    {pending&&<div className="session-update" role="status">
+      <span>{kind==="trading"?"Market open":kind==="stale"?"Waiting for quote":"Close pending"} · {clockTime(quote)}</span>
+      <small>{kind==="trading"?"Latest price until close":"Updates when daily records arrive"}</small>
+    </div>}
     <table className="sessions" aria-label="Latest and previous trading sessions">
-      <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>Close</th></tr></thead>
-      <tbody>{bars.slice(-2).reverse().map(([date,o,h,l,c],i)=>
-        <tr key={date}><th scope="row">{i?"Prior close":"Last close"}<small>{day(date)}</small></th>
-          <td>{fmt(o)}</td><td className="green">{fmt(h)}</td><td className="red">{fmt(l)}</td><td>{fmt(c)}</td>
+      <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>{pending?"Last":"Close"}</th></tr></thead>
+      <tbody>{rows.map(([date,o,h,l,c],i)=>
+        <tr key={date} className={!i&&pending?"forming":""}><th scope="row">{i?"Prior close":label}<small>{day(date)}</small></th>
+          <td>{fmt(o)??"—"}</td><td className="green">{fmt(h)??"—"}</td><td className="red">{fmt(l)??"—"}</td><td>{fmt(c)}</td>
         </tr>)}</tbody>
     </table>
   </div>
 }
 
-export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRange}){
+export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRange,quote}){
   const [line,setLine]=useState(false),[selection,toggle]=useState({line:[],candles:[]})
   const panel=useRef(null),[full,expand]=useState(false)
   useEffect(()=>{
@@ -50,7 +59,7 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRan
   }
   return <div ref={panel} className={"price-chart"+(full?" expanded":"")}>
     {full?<div className="subhead chart-caption"><div><strong>{symbol}</strong> · {unit} <small>History from {day(bars[0][0])} · Latest {day(bars.at(-1)[0])}</small></div>
-      <Ranges range={range} set={setRange}/></div>:<Sessions bars={bars} unit={unit}/>}
+      <Ranges range={range} set={setRange}/></div>:<Sessions bars={bars} unit={unit} quote={quote}/>}
     {bars.length===1&&<p>One session available · Volume {fmt(bars[0][5],0)}. No previous close available.</p>}
     <div className="subhead plot-tools">
       <div className="plot-type">

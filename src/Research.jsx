@@ -1,7 +1,7 @@
 import {useStatements,JumpLinks,Analysis,Peers,sectorPeers} from "./Company"
 import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
-import Quote from "./Quote"
+import Quote,{useQuote} from "./Quote"
 import {ShareForecast} from "./Forecast.jsx"
 import {useState,useEffect,useMemo} from "react"
 import {Play,ChevronDown,Plus,X,History,ArrowUpRight,ArrowDownRight,RotateCcw} from "lucide-react"
@@ -27,6 +27,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
   const {data:next}=useData("next-india.json")
   const position=next?.rows.findIndex(r=>r[0]===s.symbol)??-1
   const [range,setRange]=useState("1D"), [at,pick]=useState(""),[step,setStep]=useState(0)
+  const quote=useQuote(s.symbol,!!status&&!at&&!s.archiveOnly)
   const reports=useStatements(s.symbol,status?.statements)
   const peers=useMemo(()=>sectorPeers(stocks,s),[stocks,s])
   const row=data?.forecasts.findLast(r=>r[0]===s.date)
@@ -39,7 +40,7 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
   },[step])
   if(!s.file)return <><section>{heading}
     <p>{s.name} · BSE {s.code} · {s.isin}</p>
-    {status&&<Quote stock={s}/>}
+    {status&&<Quote quote={quote}/>}
     <p>No matching trades were found in the saved exchange records. Charts and estimates need valid price history.</p>
   </section>
     {reports&&<div className="share company-grid"><Analysis stock={s} data={reports}/></div>}</>
@@ -55,11 +56,11 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
           <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
           <p>{s.name}{s.archiveOnly?" · Historical prices only":s.exchange?" · Exchange prices"+(data.bars[0][0]<"2024-07-09"?" with earlier Yahoo Finance history":""):""}</p>
           <JumpLinks peers={!at&&peers.length>0&&s.move!=null}/>
-          <Quote stock={s} enabled={!!status&&!at&&!s.archiveOnly} bars={bars}>
+          <Quote quote={quote} enabled={!!status&&!at&&!s.archiveOnly} bars={bars}>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}
           </Quote>
-          <small>Daily history · {day(bars[0][0])} – {day(final[0])}</small>
-          <PriceChart bars={bars} range={range} setRange={setRange} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
+          <small>Saved history · {day(bars[0][0])} – {day(final[0])}</small>
+          <PriceChart quote={quote} bars={bars} range={range} setRange={setRange} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
         </section>
         <PriceHistory bars={bars}/>
         <section className="machine"><div className="subhead"><h3><History size={19}/>Time machine</h3>

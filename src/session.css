@@ -11,6 +11,9 @@ body:has(.price-chart.expanded){overflow:hidden}
 @media(max-width:560px){.chart-expand span{display:none}.plot-tools .chart-expand{padding:9px}}
 @media(max-height:510px){.price-chart.expanded .ma-switches{margin-top:4px}.expanded .chart-caption{margin-bottom:3px}.expanded .readout{margin:5px 0}}
 .session-wrap{margin:14px 0;overflow-x:auto}
+.session-update{display:flex;justify-content:space-between;align-items:center;gap:5px 15px;flex-wrap:wrap;margin:0 0 8px;color:#69ecd1;font-size:12px}
+.sessions tr.forming{background:#12483e40}
+.sessions tr.forming td:last-child{color:var(--mint);font-weight:700}
 .sessions{width:100%;text-align:right;border-spacing:0;font:500 15px var(--display);font-variant-numeric:tabular-nums}
 .sessions th,.sessions td{padding:7px 6px;border-bottom:1px solid var(--stroke);white-space:nowrap}
 .sessions thead th{background:#132434;font:500 12px var(--display);color:#b6cbda}
