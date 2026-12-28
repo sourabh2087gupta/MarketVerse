@@ -1,4 +1,5 @@
 .tracker{font-variant-numeric:tabular-nums}
+.tr-modes{margin-bottom:10px}
 .tr-period{margin:6px 0 20px;color:#afc4d4;line-height:1.8}
 .tr-period b{color:#e4f4ff}
 .tracker small,.tr-notes p,.tr-pages{color:#a9becd;font-size:12px;line-height:1.6}

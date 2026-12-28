@@ -7,7 +7,7 @@ import {caps,orderRows,signal} from "./forecast.js"
 import {Direction,Nowcast} from "./Forecast.jsx"
 import {marketState,useQuotes} from "./marketQuotes"
 
-const titles={Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
+const titles={Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
 const labels=["All","Up","Uncertain","Down"]
 const perPage=10
 
@@ -55,7 +55,7 @@ export default function Ranking({stocks,open,enabled}){
               <strong className={i===1?"green":i===3?"red":""}>{fmt(counts[i],0)}</strong>{label}</button>)}
           </div>
           <div className="balance" aria-hidden="true">{counts.slice(1).map((n,i)=>n>0&&<i key={i} className={["rise","","fall"][i]} style={{flexGrow:n}}/>)}</div>
-          <small>Select a direction to filter the closing forecasts.</small>
+          <small>{fmt(data.rows.length,0)} scored out of {fmt(us?Object.keys(data.companies).length:stocks.length,0)} listings · <a className="green" href="#tracker">Check results →</a></small>
         </div>
       </section>
       <section className="ranks">
@@ -84,13 +84,13 @@ export default function Ranking({stocks,open,enabled}){
             <td><Direction up={p} down={down}/></td>
             <Nowcast stock={s} data={data} quote={quotes[key(s)]} enabled={enabled}/>
           </tr>)}</tbody></table></div>
-        {!rows.length&&<p>No eligible match. A model score needs 61 valid sessions, positive volume and the latest close.</p>}
+        {!rows.length&&<p>No eligible match. A model score needs {data.modelVersion>=4?21:61} valid sessions, positive volume and the latest close.</p>}
         {rows.length>perPage&&<div className="rank-pages">
           <button className="btn" disabled={!page} onClick={()=>go(page-1)}>← Previous</button>
           <small aria-live="polite">{start+1}–{start+visible.length} of {fmt(rows.length,0)}</small>
           <button className="btn" disabled={start+perPage>=rows.length} onClick={()=>go(page+1)}>Next →</button>
         </div>}
-        <details><summary>How to read these rankings</summary><p>Each page checks quotes every 30 seconds. The remainder after up and down is the estimated chance of an unchanged close. The intraday estimate uses the current move as a possible closing return. Quotes over 20 minutes old are excluded. The closing model is {titles[data.models?.close]||(us?"Logistic regression":"Boosted trees")}. The provisional model is {titles[data.models?.scenario]||(us?"Logistic regression":"Boosted trees")}. The daily job compares models using earlier sessions and checks them on 90 later sessions. Each model uses up to 420 sessions.</p>
+        <details><summary>How to read these rankings</summary><p>Each page checks quotes every 30 seconds. The remainder after up and down is the estimated chance of an unchanged close. The intraday estimate uses the current move as a possible closing return. Quotes over 20 minutes old are excluded. The closing model is {titles[data.models?.close]||(us?"Logistic regression":"Boosted trees")}. The provisional model is {titles[data.models?.scenario]||(us?"Logistic regression":"Boosted trees")}. The daily job compares models on earlier sessions and tests the choice on 90 later sessions. Scores require {data.modelVersion>=4?21:61} consecutive sessions with volume and a current close. Each model uses up to 420 sessions.</p>
         <p>{us?"This is a selected US-listed sample, including international companies.":"A company traded on both exchanges may appear twice. BSE and SME prices are unadjusted. Large price changes and trading gaps can exclude a share."} Past returns and the current roster can bias results. Model probabilities can be poorly calibrated.</p></details>
       </section>
     </>}

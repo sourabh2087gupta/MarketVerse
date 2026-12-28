@@ -18,12 +18,12 @@ function Market({market,values,open}){
   </button>
 }
 
-function Score({rows,report}){
-  const {correct,total,coverage,higher,binary}=summarize(rows)
+function Score({rows,report,all}){
+  const {correct,total,coverage,higher}=summarize(rows)
   const legacy=report.version===1
   return <section className="tr-score">
-    <div><small>Directional accuracy</small><strong>{rate(correct,total)}</strong>
-      <span>{fmt(total,0)} calls graded</span></div>
+    <div><small>{all?"All matched estimates":"Calls at 55%+"}</small><strong>{rate(correct,total)}</strong>
+      <span>{fmt(total,0)} graded</span></div>
     <div className="tr-breakdown">
       <div><span className="green">{fmt(correct,0)} correct</span><span className="red">{fmt(total-correct,0)} incorrect</span></div>
       <div className={total?"tr-meter filled":"tr-meter"}><div style={{width:(total?100*correct/total:0)+"%"}}/></div>
@@ -32,10 +32,9 @@ function Score({rows,report}){
     <div className="tr-notes">
       <b>{!report.recordedAt?"No eligible forecast saved":legacy?"Earlier model · Up estimates only":"Saved before the session"}</b>
       <p>{!report.recordedAt?"Grading starts when a forecast saved before the open has a matching close.":
-        (legacy?"We count Up estimates of 55% or more. Lower scores have no Down call.":"Up or Down requires at least 55%.")} Only calls with both closes count.</p>
-      {coverage>0&&<details><summary>Compare all {fmt(coverage,0)} matched estimates</summary>
-        <p>At a 50% cutoff for higher vs flat or lower, the model scored {rate(binary,coverage)}. Always choosing flat or lower scored {rate(coverage-higher,coverage)}. One session cannot establish reliability.</p>
-      </details>}
+        all?(legacy?"Each saved estimate is scored as Up at 50% or above, otherwise Flat or lower.":"Each saved estimate is scored by its most likely outcome — Up, Flat or Down.") :
+        (legacy?"Only estimates of at least 55% Up count.":"Up or Down requires at least 55%.")} Both closes are required.</p>
+      {coverage>0&&<p>{all&&legacy?"Always choosing flat or lower scored "+rate(coverage-higher,coverage)+". ":""}One session cannot establish reliability.</p>}
     </div>
   </section>
 }
@@ -49,7 +48,7 @@ function Row({row:r,us,open}){
     {[r.prior,r.latest].map((pair,i)=><td key={i} data-label={i?"Latest close":"Prior close"}>
       <b>{price(pair?.[1])}</b><small>Open {price(pair?.[0])}</small></td>)}
     <td data-label="Prediction">{r.prediction}
-      {Number.isFinite(r.up)&&<small>{r.prediction==="Down"?"Down":"Up"} {rate(r.probability,1)}</small>}</td>
+      {Number.isFinite(r.up)&&<small>{r.prediction==="Uncertain"?"Up ":""}{rate(r.probability,1)}</small>}</td>
     <td data-label="Actual" className={r.move?tone(r.move):""}>{r.actual}
       {r.move!==null&&<small>{pct(r.move)}</small>}</td>
     <td data-label="Result"><span className={"tr-badge "+verdict}>
@@ -58,10 +57,11 @@ function Row({row:r,us,open}){
 }
 
 function Results({report,stocks,markets,open,us}){
+  const [all,setAll]=useState(true)
   const [query,search]=useState(""),[result,choose]=useState(filters[0]),[venue,setVenue]=useState(""),[page,go]=useState(0)
   const rows=useMemo(()=>stocks.filter(s=>Object.hasOwn(report.rows,s.symbol)).map(stock=>({
-    stock,...evaluate(report.rows[stock.symbol])
-  })).sort((a,b)=>Number(b.called)-Number(a.called)||(b.probability??-1)-(a.probability??-1)),[stocks,report])
+    stock,...evaluate(report.rows[stock.symbol],all)
+  })).sort((a,b)=>Number(b.called)-Number(a.called)||(b.probability??-1)-(a.probability??-1)),[stocks,report,all])
   const q=query.trim().toUpperCase()
   const filtered=rows.filter(({stock:s,result:r})=>(!venue||(s.exchange||"NSE")===venue)&&(result===filters[0]||r===result)&&
     (!q||[s.symbol,s.name,s.code].join(" ").toUpperCase().includes(q)))
@@ -73,14 +73,18 @@ function Results({report,stocks,markets,open,us}){
       const market=markets.find(m=>m.symbol===id)
       return market&&<Market key={id} {...{market,values,open}}/>
     })}</div>
-    <Score {...{rows,report}}/>
+    <div className="tr-modes ranges" role="group" aria-label="Scoring method">
+      {[true,false].map(mode=><button key={String(mode)} aria-pressed={mode===all} className={mode===all?"chosen":""}
+        onClick={()=>{setAll(mode);choose(filters[0]);go(0)}}>{mode?"All estimates":"55%+ calls"}</button>)}
+    </div>
+    <Score {...{rows,report,all}}/>
     <section className="tr-list">
       <div className="subhead">
         <div><h3>Session results</h3><small>Actual direction compares the two closes. A dash means no price was recorded.</small></div>
         <div className="tr-tools">
           <label><Search size={16}/><input aria-label="Search session results" placeholder="Find a share" value={query} onChange={change(search)}/></label>
           {!us&&<select aria-label="Exchange" value={venue} onChange={change(setVenue)}><option value="">All exchanges</option><option>NSE</option><option>BSE</option></select>}
-          <select aria-label="Result" value={result} onChange={change(choose)}>{filters.map(f=><option key={f}>{f}</option>)}</select>
+          <select aria-label="Result" value={result} onChange={change(choose)}>{filters.filter(f=>!all||f!=="Uncertain").map(f=><option key={f}>{f}</option>)}</select>
         </div>
       </div>
       <table><thead><tr><th>Share</th><th>Prior close<small>{day(report.prior)}</small></th><th>Latest close<small>{day(report.latest)}</small></th><th>Prediction</th><th>Actual</th><th>Result</th></tr></thead>
