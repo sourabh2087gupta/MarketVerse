@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import duckdb
+from .contest import Panel,signals,choose,compare,metrics,curve,GRID,VERSION
 from lightgbm import LGBMClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
@@ -23,7 +24,7 @@ EVAL=90
 
 def examples(df,days):
     df=df.drop_duplicates(["day","symbol"])
-    prices=df.pivot(index="day",columns="symbol",values=["Close","Volume"]).reindex(days)
+    prices=df.pivot(index="day",columns="symbol",values=[k for k in ["Close","Volume","Open","High","Low"] if k in df]).reindex(days)
     c,v=prices.Close,prices.Volume
     r=c.pct_change(fill_method=None)
     # All inputs end on the observation date. Require 61 consecutive trading sessions.
@@ -36,7 +37,7 @@ def examples(df,days):
         (r<0).rolling(5).sum(), (r>0).rolling(5).sum(),
         (r.abs().sub(.05).abs()<.001).rolling(10).sum(),
         np.log1p((c*v).rolling(20).median()), (r==0).rolling(20).sum(),
-        r.shift(1), r.shift(2), (r<0).rolling(10).sum())])
+        r.shift(1), r.shift(2), (r<0).rolling(10).sum(),*signals(c,v,prices,r))])
     future=r.shift(-1).to_numpy()[i,j]
     future[(np.abs(future)>=.25)|~np.isfinite(future)]=np.nan
     return i,c.columns.to_numpy()[j],x.astype("float32"),future
@@ -91,7 +92,7 @@ def warning(x):
 
 
 @threadpool_limits.wrap(limits=2)
-def ranking(frame,days):
+def panels(frame,days):
     # Stagger training for Indian shares. Hold out the last 90 completed sessions in full.
     batches=[]
     frame["symbol"]=frame.symbol.astype("category")
@@ -103,59 +104,58 @@ def ranking(frame,days):
         i,s,x,y=examples(f,days)
         offset=pd.Categorical(s).codes.astype(int)
         train=(i+offset)%stride==0
-        keep=train|((i+offset+1)%stride==0)|(i>=len(days)-EVAL-1)
+        keep=train|((i+offset+1)%stride==0)|(i>=len(days)-EVAL-83)
         batches.append((i[keep],s[keep],x[keep],y[keep],train[keep]))
     d,s,x,y,sample=(np.concatenate(z) for z in zip(*batches))
     del batches
     last=len(days)-1
-    cutoff=last-EVAL
-    known=np.isfinite(y)
-    train=sample&known&(d<cutoff-1)
-    test=known&(d>=cutoff)&(d<last)
-    old=fit(x[train,:8],y[train])(x[test,:8])
-    prob=direction_model(x[train],y[train])(x[test])[:,2]
-    actual=y[test]>0
-    print("90-session holdout. Accuracy and Brier score, previous / new:",
-          [(round(float(((p>=.5)==actual).mean()),5),round(float(((p-actual)**2).mean()),5))
-           for p in (old,prob)],flush=True)
-    hits=[]
-    for k in np.unique(d[test]):
-        idx=np.flatnonzero(d[test]==k)
-        hits.extend(actual[idx[np.argsort(-prob[idx])[:10]]].tolist())
-    final=known&sample&(d<last)
-    mask=d==last
-    model=direction_model if stride>1 else linear_model
-    down,flat,pred=model(x[final],y[final])(x[mask]).T
-    order=np.argsort(-pred)
-    keys=s[mask]
-    # Fit a separate next-close scenario using today's move and yesterday's features.
-    # No partial volume is substituted for completed volume.
     pairs=pd.MultiIndex.from_arrays([s,d])
-    # Sampled batches retain all recent dates for every symbol.
     prev=pairs.get_indexer(pd.MultiIndex.from_arrays([s,d-1]))
-    paired=known&sample&(prev>=0)&(d<last)
+    paired=np.isfinite(y)&(prev>=0)&(d<last)&(np.abs(x[:,0])<=.2)
     scenario_x=np.column_stack([x[prev[paired]],x[paired,0]])
-    # Compare a provisional next-day scenario with a region-wide constant
-    # on unseen dates, then refit on all completed pairs.
-    past=d[paired]<cutoff-1
-    future=d[paired]>=cutoff
-    labels=y[paired]
-    scenario_fit=direction_model if stride>1 else scenario_linear
-    estimate=scenario_fit(scenario_x[past],labels[past])(scenario_x[future])[:,2]
-    target=labels[future]>0
-    base=(labels[past]>0).mean()
-    print("Scenario Brier score, constant / model:",np.mean((base-target)**2),np.mean((estimate-target)**2))
-    scenario=scenario_fit(scenario_x,labels)
-    grid=np.array([-.2,-.1,-.05,-.03,-.02,-.01,0,.01,.02,.03,.05,.1,.2])
-    outline=scenario(np.column_stack([np.repeat(x[mask],len(grid),axis=0),np.tile(grid,len(keys))]))
-    curves=outline.reshape(len(keys),len(grid),3)[:,:,[0,2]].round(4)
+    return (Panel(d,x,y,sample),Panel(d[paired],scenario_x,y[paired],sample[paired],True),
+            s[d==last],x[d==last],"Boosted" if stride>1 else "Linear")
+
+
+@threadpool_limits.wrap(limits=2)
+def ranking(frame,days,report=None):
+    close,provisional,keys,current,incumbent=panels(frame,days)
+    last=len(days)-1
+    cutoff=last-EVAL
+    models={}
+    for label,panel in (("close",close),("scenario",provisional)):
+        selected,validation=choose(panel,cutoff,incumbent)
+        y,scores=compare(panel,cutoff,last)
+        check={k:metrics(y,v) for k,v in scores.items()}
+        print("Reserved",label,{k:(round(v["accuracy"],5),round(v["brier"],6)) for k,v in check.items()},flush=True)
+        result,base=check[selected],check[incumbent]
+        if result["accuracy"]<base["accuracy"] or result["brier"]>base["brier"]:
+            selected=incumbent
+        models[label]=selected
+        if report is not None:
+            report[label]=dict(validation=validation,holdout=check,selected=selected)
+        if label=="close":
+            prob=scores[selected][:,2]
+            actual=y>0
+            train,test=panel.split(cutoff,last)
+            dates=panel.d[test]
+            baseline=float(np.mean((np.mean(panel.y[train]>0)>=.5)==actual))
+    print("Selected",models,flush=True)
+    hits=[]
+    for k in np.unique(dates):
+        idx=np.flatnonzero(dates==k)
+        hits.extend(actual[idx[np.argsort(-prob[idx])[:10]]].tolist())
+    def refit(panel,name):
+        return panel.fit(name,panel.sample&np.isfinite(panel.y)&(panel.d<last))
+    down,flat,pred=refit(close,models["close"])(current).T
+    order=np.argsort(-pred)
+    curves=curve(refit(provisional,models["scenario"]),current)[:,:,[0,2]].round(4)
     details={str(key):[round(float(down[i]),6),warning(features),curves[i].tolist()]
-             for i,(key,features) in enumerate(zip(keys,x[mask]))}
+             for i,(key,features) in enumerate(zip(keys,current))}
     return dict(asOf=str(days[-1].date()),start=str(days[cutoff].date()),end=str(days[last-1].date()),
-                count=int(test.sum()),topCount=len(hits),topRate=float(np.mean(hits)),
+                count=len(actual),topCount=len(hits),topRate=float(np.mean(hits)),
                 upRate=float(actual.mean()),accuracy=float(np.mean((prob>=.5)==actual)),
-                baseline=float(np.mean((np.mean(y[train]>0)>=.5)==actual)),
-                modelVersion=2,grid=grid.tolist(),details=details,
+                baseline=baseline,modelVersion=VERSION,models=models,grid=GRID.tolist(),details=details,
                 rows=[[str(keys[k]),round(float(pred[k]),6)] for k in order])
 
 
@@ -163,8 +163,8 @@ def india():
     days=candles("^NSEI",True).index[-N:]
     parts,_=json.loads((PARTS/"manifest.json").read_bytes())
     with duckdb.connect(config={"memory_limit":"490MB","threads":2}) as db:
-        data=db.execute('''SELECT symbol,day,Close,Volume FROM read_parquet(?) WHERE day>=?
-                        UNION ALL SELECT symbol,day,Close,Volume FROM read_parquet(?) WHERE day>=?''',
+        data=db.execute('''SELECT symbol,day,Close,Volume,Open,High,Low FROM read_parquet(?) WHERE day>=?
+                        UNION ALL SELECT symbol,day,Close,Volume,Open,High,Low FROM read_parquet(?) WHERE day>=?''',
                         [parts,days[0],str(DAILY),days[0]]).df()
     return ranking(data,days)
 
@@ -190,7 +190,7 @@ def international(histories):
         if df.empty:
             continue
         histories[key]=df
-        frames[key]=df[["Close","Volume"]].tail(N)
+        frames[key]=df[["Close","Volume","Open","High","Low"]].tail(N)
         info[key]=dict(date=str(df.index[-1].date()),**trend_stats(df.Close.tail(200).round(4).tolist()),
             name=a["meta"].get("longName",key),price=round(float(df.Close.iloc[-1]),2),
             move=round(float(df.Close.pct_change().iloc[-1])*100,3),spark=df.Close.tail(30).round(2).tolist())

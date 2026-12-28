@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .benchmarks import download
+from .contest import VERSION
 from .cloud_models import fit_region, update_summary, rescore
 from .cloud_seed import stocks
 from .exchange import get_reports, report_path
@@ -129,7 +130,7 @@ def refresh(root,now):
         if not dates:
             path=output/"latest"/("next-"+region+".json.gz")
             existing=read(path) if path.exists() else {}
-            if existing.get("modelVersion")!=2:
+            if existing.get("modelVersion")!=VERSION:
                 scores=rescore(root,docs,region,markets,prior(region),status[region])
                 if region=="us":
                     scores["companies"]=existing.get("companies",docs["next-us"]["companies"])

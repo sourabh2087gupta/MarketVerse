@@ -83,7 +83,7 @@ def fit_region(root,docs,region,date,market_bars,history):
                 batch.extend((symbol,*bar[:6]) for bar in bars[-420:])
         frame=pd.DataFrame.from_records(batch,columns=["symbol","day","Open","High","Low","Close","Volume"])
         frame["day"]=pd.to_datetime(frame.day)
-        frames.append(frame[["symbol","day","Close","Volume"]])
+        frames.append(frame)
         if not us:
             features=wide_features(frame,market)
             complete=features[features.change.notna()]
@@ -108,7 +108,7 @@ def fit_region(root,docs,region,date,market_bars,history):
 
 
 def public_scores(scores):
-    return {k:scores[k] for k in ("asOf","rows","details","grid","modelVersion")}
+    return {k:scores[k] for k in ("asOf","rows","details","grid","modelVersion","models")}
 
 
 def rescore(root,docs,region,markets,history,date):
@@ -125,8 +125,8 @@ def rescore(root,docs,region,markets,history,date):
             for line in stream:
                 key,_,bars=json.loads(line)
                 bars.extend(added[directory[key]["file"]])
-                batch.extend((key,b[0],b[4],b[5]) for b in bars[-420:])
-        batches.append(pd.DataFrame(batch,columns=["symbol","day","Close","Volume"]))
+                batch.extend((key,*b[:6]) for b in bars[-420:])
+        batches.append(pd.DataFrame(batch,columns=["symbol","day","Open","High","Low","Close","Volume"]))
     frame=pd.concat(batches,ignore_index=True)
     frame["day"]=pd.to_datetime(frame.day)
     bars=markets["^NSEI" if region=="india" else "^GSPC"]

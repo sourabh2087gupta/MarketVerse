@@ -1,0 +1,130 @@
+"""Compare forecasts on identical chronological panels. Never split stocks at random."""
+from dataclasses import dataclass
+import numpy as np
+from lightgbm import LGBMClassifier
+
+GRID=np.array([-.2,-.1,-.05,-.03,-.02,-.01,0,.01,.02,.03,.05,.1,.2])
+CANDIDATES=("Linear","Boosted","Candle","Randomized","Blend")
+VERSION=3
+
+
+def signals(c,v,prices,r):
+    # The input to every rolling operation ends at the forecast origin.
+    if "Open" in prices:
+        o,h,l=prices.Open,prices.High,prices.Low
+    else:
+        o=h=l=c
+    spread=(h-l).where(h>l)
+    daily=(c-l)/spread
+    return [
+        daily.fillna(.5),daily.rolling(5,min_periods=1).mean().fillna(.5),
+        (c/o-1).fillna(0), (o/c.shift(1)-1).fillna(0),
+        ((h-l)/c).fillna(0), (h==l).rolling(10).sum(),
+        r.rolling(3).sum(),r.rolling(10).std(),r.rolling(5).min(),r.rolling(5).max(),
+        (r.abs().sub(.02).abs()<.001).rolling(10).sum(),
+        (r.abs().sub(.10).abs()<.001).rolling(10).sum(),
+        (r>0).rolling(20).sum(), np.log1p(c*v),
+        v.rolling(5).mean()/v.rolling(20).mean(),
+        (c/c.rolling(60).max()-1), (c/c.rolling(60).min()-1)]
+
+
+def predict_fit(name,x,y,scenario=False):
+    from .next_session import direction_model,linear_model,scenario_linear
+    if name=="Linear":
+        return (scenario_linear if scenario else linear_model)(x,y)
+    if name=="Boosted":
+        cols=[*range(16),-1] if scenario else slice(0,16)
+        predict=direction_model(x[:,cols],y)
+        return lambda z:predict(z[:,cols])
+    if name=="Blend":
+        a=predict_fit("Candle",x,y,scenario)
+        b=predict_fit("Randomized",x,y,scenario)
+        return lambda z:(a(z)+b(z))*.5
+    if name not in ("Randomized","Candle"):
+        raise ValueError("Unknown direction model")
+    random=name=="Randomized"
+    tree=LGBMClassifier(n_estimators=80 if random else 65,learning_rate=.055,
+        num_leaves=16,min_child_samples=max(80,len(x)//1000),max_bin=63,
+        extra_trees=random,colsample_bytree=.8,reg_lambda=14,verbosity=-1,
+        n_jobs=2,random_state=27,force_col_wise=True)
+    tree.fit(x,np.sign(y).astype(int))
+    def predict(z):
+        prob=tree.booster_.predict(z,num_threads=2)
+        if prob.ndim==1:
+            prob=np.column_stack([1-prob,prob])
+        out=np.zeros((len(z),3))
+        out[:,tree.classes_+1]=prob
+        return out
+    return predict
+
+
+def curve(predict,x):
+    return predict(np.column_stack([np.repeat(x,len(GRID),axis=0),np.tile(GRID,len(x))])).reshape(len(x),len(GRID),3)
+
+
+def interpolate(predict,x):
+    # Score the same interpolated function as the PWA, not a direct tree call.
+    change=x[:,-1]
+    hi=np.clip(np.searchsorted(GRID,change),1,len(GRID)-1)
+    weight=((change-GRID[hi-1])/(GRID[hi]-GRID[hi-1]))[:,None]
+    low=predict(np.column_stack([x[:,:-1],GRID[hi-1]]))
+    high=predict(np.column_stack([x[:,:-1],GRID[hi]]))
+    return low*(1-weight)+high*weight
+
+
+@dataclass
+class Panel:
+    d: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
+    sample: np.ndarray
+    scenario: bool=False
+
+    def split(self,start,stop):
+        known=np.isfinite(self.y)
+        return (self.sample&known&(self.d<start-1),
+                known&(self.d>=start)&(self.d<stop))
+
+    def fit(self,name,mask):
+        return predict_fit(name,self.x[mask],self.y[mask],self.scenario)
+
+
+def metrics(y,prob):
+    if not np.isfinite(prob).all() or not np.allclose(prob.sum(axis=1),1):
+        raise ValueError("Invalid probabilities")
+    up=prob[:,2]
+    actual=y>0
+    direction=prob[:,[0,2]]
+    shown=direction.max(axis=1)>=.55
+    correct=(np.where(up>prob[:,0],1,-1)==np.sign(y))
+    return dict(n=len(y),accuracy=float(np.mean((up>=.5)==actual)),
+                brier=float(np.mean((up-actual)**2)),
+                threeWay=float(np.mean(prob.argmax(axis=1)==np.sign(y)+1)),
+                coverage=float(shown.mean()),called=float(correct[shown].mean()) if shown.any() else None,
+                nonUp=float(np.mean(~actual)))
+
+
+def compare(panel,start,stop,names=CANDIDATES):
+    train,test=panel.split(start,stop)
+    values=panel.x[test]
+    scores={}
+    for name in names:
+        if name=="Blend" and "Candle" in scores and "Randomized" in scores:
+            scores[name]=(scores["Candle"]+scores["Randomized"])*.5
+        else:
+            predict=panel.fit(name,train)
+            scores[name]=interpolate(predict,values) if panel.scenario else predict(values)
+    return panel.y[test],scores
+
+
+def choose(panel,cutoff,incumbent):
+    """Two expanding training windows before the reserved 90-session period."""
+    folds=[compare(panel,end-40,end) for end in (cutoff-41,cutoff-1)]
+    y=np.concatenate([fold[0] for fold in folds])
+    results={name:metrics(y,np.vstack([fold[1][name] for fold in folds])) for name in CANDIDATES}
+    # Only allow an accuracy gain at equal or better probability error.
+    eligible=[name for name,m in results.items() if m["brier"]<=results[incumbent]["brier"]]
+    winner=max(eligible,key=lambda k:(results[k]["accuracy"],-results[k]["brier"]))
+    print("Validation", "scenario" if panel.scenario else "close", winner,
+          {k:(round(v["accuracy"],5),round(v["brier"],6)) for k,v in results.items()},flush=True)
+    return winner,results

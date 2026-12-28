@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/refresh.yml', 'pipeline/cloud*.py', 'tools/build_feed.py']
+    paths: ['.github/workflows/refresh.yml', 'pipeline/cloud*.py', 'pipeline/next_session.py', 'pipeline/contest.py', 'tools/build_feed.py']
 permissions:
   contents: write
 concurrency:
