@@ -56,7 +56,7 @@ def prepare_media():
 
 def version():
     return "-".join(str((DATA/(key+".json")).stat().st_mtime_ns) if (DATA/(key+".json")).exists() else "-"
-                    for key in ("index","listings","next-india","next-us","benchmarks","radar-india","radar-us"))
+                    for key in ("index","listings","next-india","next-us","benchmarks","radar-india","radar-us","tracker-india","tracker-us"))
 
 
 def instruments():
