@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarketVerse · Offline</title>
+<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#050b12;color:#eff7fa;font:16px/1.55 system-ui}main{max-width:24rem;padding:2rem}b{color:#53efc7}p{color:#bdccda}a{display:inline-block;padding:.8rem 1.3rem;background:#53efc7;color:#051516;border-radius:2rem;text-decoration:none;font-weight:bold}</style></head>
+<body><main><b>MarketVerse</b><h1 id="heading">You’re offline</h1>
+<p id="message" role="status">Reconnect to open MarketVerse. Your watchlists stay on this device.</p>
+<a href="./" id="retry">Try again</a></main>
+<script>
+const heading=document.getElementById("heading"),message=document.getElementById("message")
+let timer,checking=false,attempts=0
+async function check(){
+  if(checking||document.hidden)return
+  clearTimeout(timer)
+  heading.textContent=navigator.onLine?"Connecting to MarketVerse":"You’re offline"
+  message.textContent="The server may be waking up. This page will reopen automatically."
+  checking=true
+  const ctrl=new AbortController()
+  const timeout=setTimeout(()=>ctrl.abort(),10000)
+  try{
+    const res=await fetch("./",{cache:"no-store",signal:ctrl.signal})
+    if(res.ok&&(await res.text()).includes('id="root"')){
+      try{
+        const key="marketverse.reconnect"
+        if(Date.now()-Number(sessionStorage.getItem(key))<15000){
+          message.textContent="The server is still starting. Retrying shortly…"
+          if(++attempts<12)timer=setTimeout(check,5000)
+          return
+        }
+        sessionStorage.setItem(key,String(Date.now()))
+      }catch{}
+      if(location.pathname.endsWith("offline.html"))location.replace("./#dashboard")
+      else location.reload()
+      return
+    }
+  }catch(error){
+    if(error.name!=="AbortError"){
+      heading.textContent="You may be offline"
+      message.textContent="MarketVerse will retry automatically. Your watchlists stay on this device."
+    }
+  }finally{checking=false;clearTimeout(timeout)}
+  if(++attempts<12)timer=setTimeout(check,5000)
+  else message.textContent="Still unable to reach the server. Check your connection and try again."
+}
+function retry(){attempts=0;check()}
+document.getElementById("retry").onclick=e=>{e.preventDefault();location.reload()}
+window.addEventListener("online",retry)
+window.addEventListener("offline",check)
+document.addEventListener("visibilitychange",check)
+check()
+</script></body></html>
