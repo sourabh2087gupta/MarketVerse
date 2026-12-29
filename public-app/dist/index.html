@@ -12,8 +12,30 @@
   <meta name="theme-color" content="#050b12"/>
   <title>MarketVerse • Market research</title>
   <link rel="icon" href="./marketverse.svg"/>
-  <script type="module" crossorigin src="./assets/index-Cu5WYcO3.js"></script>
+  <script type="module" crossorigin src="./assets/index-zRMA9s87.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-7OZyA5aM.css">
 </head>
-<body style="margin:0;background:#050b12;color:#eff7fa"><div id="root"></div></body>
+<body style="margin:0;background:#050b12;color:#eff7fa">
+  <div id="root">
+    <div id="startup" style="min-height:95vh;display:grid;place-content:center;text-align:center;padding:0 24px;font:16px system-ui">
+      <strong style="color:#53efc7;font-size:24px">MarketVerse</strong>
+      <p role="status" id="startup-text">Opening your market dashboard…</p>
+      <button type="button" style="color:#53efc7;background:none;border:none;font:inherit;cursor:pointer" onclick="location.reload()">Try again</button>
+    </div>
+  </div>
+  <script>
+    setTimeout(function(){
+      var note=document.getElementById("startup-text")
+      if(!note)return
+      note.textContent="The app is taking longer than usual to open."
+      try{
+        var key="marketverse.bootRetry"
+        if(Date.now()-Number(sessionStorage.getItem(key))>120000){
+          sessionStorage.setItem(key,String(Date.now()))
+          location.reload()
+        }
+      }catch{}
+    },18000)
+  </script>
+</body>
 </html>
