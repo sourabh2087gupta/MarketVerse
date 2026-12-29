@@ -11,7 +11,7 @@ try{
  await p.goto(url+"#dashboard")
  await expect(p).toHaveTitle(/MarketVerse/)
  await p.getByRole("link",{name:"Trend Radar"}).click()
- await expect(p.locator(".trend-breadth>div")).toHaveCount(4)
+ await expect(p.locator(".trend-breadth,.rankfilters .sizes")).toHaveCount(0)
  await expect(p.locator(".radar tbody tr")).toHaveCount(25)
  const predictions=p.locator(".radar tbody .prediction")
  await expect(predictions.first()).toHaveText(/%$/)

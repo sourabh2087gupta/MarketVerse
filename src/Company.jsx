@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react"
-import {ArrowUpRight,ChartNoAxesCombined,Check,Minus,Users} from "lucide-react"
-import {fmt,day,pct,tone,reduced} from "./common"
+import {ArrowUpRight,Check,Minus} from "lucide-react"
+import {day,reduced} from "./common"
 import {companyNotes,priceNotes} from "./analysis"
 import "./company.css"
 import {api} from "./endpoints"
@@ -25,10 +25,9 @@ function jump(id){
   el?.scrollIntoView({behavior:reduced()?"instant":"smooth",block:"start"})
 }
 
-export function JumpLinks({peers}){
+export function JumpLinks(){
   return <div className="company-links">
     <button onClick={()=>jump("analysis")}>Pros &amp; cons</button>
-    {peers&&<button onClick={()=>jump("peers")}>Peers</button>}
     <button onClick={()=>jump("history")}>Price history</button>
   </div>
 }
@@ -40,21 +39,21 @@ function Source({data}){
   </small>
 }
 
-export function Analysis({stock,bars,data,replay}){
+export function Analysis({stock,bars,data}){
   const [prices,select]=useState(false)
   const company=data&&companyNotes(data.annual,stock.sector==="Financial Services",data.currency)
-  const showing=!!company&&!prices&&!replay
+  const showing=!!company&&!prices
   const notes=showing?company:bars?.length?priceNotes(bars):null
   return <section className="analysis" id="analysis" tabIndex={-1}>
     <div className="subhead">
       <h2>Analysis</h2>
-      {company&&!replay&&bars?.length>0&&<div className="switcher">
+      {company&&bars?.length>0&&<div className="switcher">
         <button aria-pressed={showing} onClick={()=>select(false)}>Company</button>
         <button aria-pressed={!showing} onClick={()=>select(true)}>Price</button>
       </div>}
     </div>
     {showing?<p>Year ended {day(notes.last)} · Compared with {day(notes.first)}</p>:
-      <p>{replay?"Replay":data===undefined?"Checking company reports…":!company?"Comparable annual reports unavailable.":""}
+      <p>{data===undefined?"Checking company reports…":!company?"Comparable annual reports unavailable.":""}
       {notes&&<> Price history · {day(notes.first)} – {day(notes.last)}</>}</p>}
     {notes?<div className="aspects">
       {[[notes.pros,"Pros",Check],[notes.cons,"Cons",Minus]].map(([lines,title,Icon])=>
@@ -65,29 +64,5 @@ export function Analysis({stock,bars,data,replay}){
         </div>)}
     </div>:<p>There isn’t enough history to summarize this listing.</p>}
     {showing?<Source data={data}/>:<small>These observations describe past prices. Trading gaps and corporate actions can affect the changes.</small>}
-  </section>
-}
-
-export function sectorPeers(stocks,s){
-  if(!s.sector||/^(Other|BSE|NSE)/.test(s.sector))return []
-  return stocks.filter(p=>p.file&&p.sector===s.sector&&p.date===s.date&&p.symbol!==s.symbol&&
-    (p.exchange||"NSE")===(s.exchange||"NSE")&&Number.isFinite(p.move))
-    .sort((a,b)=>Number(b.cap===s.cap)-Number(a.cap===s.cap)||a.symbol.localeCompare(b.symbol))
-    .slice(0,12)
-}
-
-export function Peers({stock,peers,pair,open}){
-  const [more,set]=useState(false)
-  return <section id="peers" tabIndex={-1}>
-    <h2><Users size={20}/>Sector peers</h2>
-    <p>{stock.sector} · {stock.exchange||"NSE"} · {day(stock.date)}</p>
-    <div className="scroll"><table><thead><tr><th>Listing</th><th>Close</th><th>Change</th><th>Chart</th></tr></thead>
-      <tbody>{[stock,...peers.slice(0,more?12:4)].map(p=><tr key={p.symbol} className={p===stock?"highlight":""}>
-        <td>{p===stock?<strong>{p.symbol}</strong>:<button onClick={()=>open(p)}>{p.symbol}</button>}<small>{p.name}</small></td>
-        <td>₹{fmt(p.price)}</td><td className={p.move?tone(p.move):""}>{p.move==null?"—":pct(p.move)}</td>
-        <td>{p===stock?"Selected":<button title={"Compare with "+p.symbol} aria-label={"Compare with "+p.symbol} onClick={()=>pair(p)}><ChartNoAxesCombined size={18}/></button>}</td>
-      </tr>)}</tbody></table></div>
-    <div className="subhead"><small>Companies of the same size appear first, then others alphabetically.</small>
-      {peers.length>4&&<button className="link" onClick={()=>set(!more)}>{more?"Show fewer":"Show more peers"}</button>}</div>
   </section>
 }

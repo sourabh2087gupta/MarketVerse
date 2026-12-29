@@ -3,13 +3,6 @@
 .radar .tracker .tr-tools input{padding:0}
 .radar .rankfilters{margin:18px 0}
 .radar input{padding:10px 12px;border-radius:9px}
-.trend-breadth{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
-.trend-breadth>div{border:1px solid var(--stroke);border-radius:14px;padding:18px;background:linear-gradient(130deg,color-mix(in srgb,var(--ink) 8%,#0a1420),#08131ee8)}
-.trend-breadth span{font:500 14px var(--display);color:var(--ink)}
-.trend-breadth b{font:600 26px var(--display)}
-.trend-breadth>div>div{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
-.trend-track{height:5px;background:#ffffff14;border-radius:5px}
-.trend-track div{height:100%;border-radius:5px;background:var(--ink)}
 .radar .row-actions{display:flex;gap:12px;align-items:center}
 .radar .row-actions button:last-child{padding:4px;background:#ffffff0c;border-radius:6px;color:#afcada}
 .radar .row-actions button:hover{color:var(--mint)}
@@ -24,7 +17,6 @@
 .radar .scroll tr:hover{background:#53efc705}
 .radar .scroll th{color:#c5d4e2;font-size:12px}
 @media(max-width:800px){
-  .trend-breadth>div{padding:11px}
   .mobile-sort{display:flex;justify-content:flex-end}
   .radar .scroll thead .sort-prediction{display:none}
   .radar .scroll table,.radar .scroll tbody{display:block}
@@ -39,10 +31,10 @@
 }
 @media(max-width:520px){
   .radar section,.dashboard .trend-chart{padding:12px}
-  .trend-breadth{grid-template-columns:1fr 1fr;gap:8px}
-  .trend-breadth>div{padding:12px}
-  .trend-breadth b{font-size:21px}
-  .trend-breadth span{font-size:12px}
   .radar .sizes button{padding:7px}
   .radar .scroll tr{column-gap:10px}
 }
+
+.stack-rule{font:600 15px var(--display);letter-spacing:.02em;color:var(--mint)}
+.radar-summary{display:flex;flex-wrap:wrap;gap:10px 30px}
+.radar-summary b{color:var(--mint)}

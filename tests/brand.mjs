@@ -35,7 +35,7 @@ try{
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
   await button("MarketVerse home").click()
   await expect(page.locator(".intro .brand img")).toHaveAttribute("src","./mv-meridian.svg")
-  await button("Skip intro").click()
+  await button("Enter Dashboard").click()
   await button("Choose logo").click()
   await radio("Prism").check()
   await page.keyboard.press("Escape")

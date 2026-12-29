@@ -40,3 +40,18 @@ export function groupListings(matches,selected={},descending=true){
     return (a.stock.ticker||a.stock.symbol).localeCompare(b.stock.ticker||b.stock.symbol)
   })
 }
+
+
+// Use the frozen screen from before the session, never today's surviving stocks.
+export function radarReport(data,stocks){
+  if(!data?.radar?.rows||data.radar.asOf!==data.prior)return null
+  const matches=stocks.filter(s=>data.radar.rows[s.symbol]?.[1]).map(stock=>({
+    stock,prob:data.radar.rows[stock.symbol][0]
+  }))
+  const rows={}
+  for(const {current:{stock,prob}} of groupListings(matches)){
+    const [prior,latest]=data.rows[stock.symbol]||[]
+    rows[stock.symbol]=[prior,latest,[prob,null]]
+  }
+  return {...data,rows,isRadar:true,version:1,recordedAt:data.radar.recordedAt}
+}

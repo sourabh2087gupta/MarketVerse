@@ -27,6 +27,19 @@ try{
     await boot.waitForSelector(".chart canvas",{timeout:30000})
     expect(attempts).toBe(2)
     console.log("Recovered from host waiting page during startup")
+    // Simulate a new published close while the installed view is still open.
+    let latest=false
+    await boot.route("**/data/tracker-india.json",route=>route.fulfill({json:{
+      prior:latest?"2026-12-28":"2026-12-24",latest:latest?"2026-12-29":"2026-12-28",
+      indices:{},rows:{RELIANCE:latest?[[1200,1210],[1211,1230],[.7,.3]]:[[1190,1200],[1200,1210],[.4,.6]]}
+    }}))
+    await boot.goto(url+"#tracker")
+    await expect(boot.locator(".tr-period")).toContainText("Latest close 28 Dec 2026")
+    latest=true
+    await boot.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await expect(boot.locator(".tr-period")).toContainText("Latest close 29 Dec 2026 · Prior close 28 Dec 2026")
+    await expect(boot.locator(".tr-list tbody")).toContainText("Correct")
+    console.log("Tracker advanced both dates and graded the new close without a reload")
     await boot.close()
   }
   for(const [width,height,device] of [[390,844,"iPhone"],[360,800,"Android"],[1366,820,"Laptop"],[320,640,"Android"],[844,390,"iPhone"]]){
@@ -67,6 +80,7 @@ try{
       await expect(page.locator(".quote-panel .price em")).toHaveText("-0.20%")
       await expect(page.locator(".latestQuote")).toContainText("Previous close ₹1,228.80")
     }
+    await expect(page.locator("#peers,.machine")).toHaveCount(0)
     await snap("dashboard")
     await expect(page.locator("main")).not.toContainText(/Track record/i)
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
@@ -105,7 +119,8 @@ try{
     await page.waitForSelector(".radar .tr-list tbody tr")
     await page.getByLabel("Result",{exact:true}).selectOption("Incorrect")
     await expect(page.locator(".tr-list tbody tr").first()).toContainText("Incorrect")
-    await page.getByRole("button",{name:"Ordered SMAs"}).click()
+    await expect(page.locator(".radar-summary")).toContainText("earlier matches")
+    await expect(page.getByRole("button",{name:"Ordered SMAs"})).toHaveCount(0)
     await expect(page.locator(".tr-score")).toContainText("Trend Radar")
     await snap("radar-results")
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1)
@@ -115,19 +130,33 @@ try{
     const lists=page.getByLabel("Active watchlist")
     const saved=page.locator(".watch-grid section").first()
     await expect(saved).toContainText("RELIANCE")
-    await lists.selectOption("new")
+    await page.getByRole("button",{name:"Create watchlist"}).click()
     const button=name=>page.getByRole("button",{name,exact:true})
     await button("Large cap").click()
     await button("Create list").click()
     await expect(saved).not.toContainText("RELIANCE")
-    await button("Add listing").click()
+    await button("Add share").click()
     await page.getByPlaceholder("Search by name or symbol").fill("INFY")
     await page.keyboard.press("Enter")
     await expect(saved).toContainText("INFY")
+    await expect(page.locator('nav a[href="#watchlist"]')).toHaveText("Watchlist (2)")
+    await expect(page.locator(".watch-columns").first()).toContainText("Change %")
+    await button("Forecast Tracker").click()
+    await expect(page.locator(".watch-result")).toHaveCount(1)
+    await expect(page.locator(".watch-result")).toContainText(/Correct|Incorrect|No forecast|Missing close/)
+    await expect(page.locator(".watch-result")).toContainText("INFY")
+    await expect(page.locator(".watch-result .direction")).toContainText("Confidence")
+    await lists.selectOption("0")
+    await expect(page.locator(".watch-result")).toContainText("RELIANCE")
+    await lists.selectOption("1")
+    await button("Switch to light theme").click()
+    await snap("light-tracker")
+    await button("Shares").click()
     await button("Rename watchlist").click()
     await page.getByLabel("Watchlist name").fill("Large cap shares")
     await button("Save name").click()
     await page.reload({waitUntil:"domcontentloaded"})
+    await expect(button("Switch to dark theme")).toBeVisible()
     await expect(saved).toContainText("Large cap shares")
     await expect(saved).toContainText("INFY")
     await snap("lists")
@@ -137,6 +166,18 @@ try{
     await expect(saved).not.toContainText("INFY")
     expect(errors).toEqual([])
     if(!mobile){
+      await button("Presentation mode").click()
+      for(const [i,title] of ["Overview","Trend Radar","Watchlist","Next session","Forecast Tracker","Market map","Global pulse","Compare"].entries()){
+        await expect(page.locator(".guide strong")).toContainText(title)
+        if(i===0||i===1||i===3||i===4){
+          await page.waitForTimeout(300)
+          await snap("tour-"+i)
+        }
+        await page.locator(".guide .primary").click()
+      }
+      await expect(page.locator(".guide")).toHaveCount(0)
+      await page.goto(url+"#watchlist")
+      await expect(saved).toContainText("RELIANCE")
       const session=await page.context().newCDPSession(page)
       await session.send("Page.enable")
       const result=await session.send("Page.getAppManifest")

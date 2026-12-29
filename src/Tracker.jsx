@@ -2,6 +2,7 @@ import {useMemo,useState} from "react"
 import {ArrowUpRight,CheckCircle2,XCircle,Search} from "lucide-react"
 import {day,fmt,pct,tone,useData,ErrorBox} from "./common"
 import {evaluate,summarize} from "./tracker.js"
+import {radarReport} from "./trends.js"
 import "./Tracker.css"
 
 const price=n=>n==null?"—":fmt(n)
@@ -27,11 +28,11 @@ function Score({rows,report,all}){
     <div className="tr-breakdown">
       <div><span className="green">{fmt(correct,0)} correct</span><span className="red">{fmt(total-correct,0)} incorrect</span></div>
       <div className={total?"tr-meter filled":"tr-meter"}><div style={{width:(total?100*correct/total:0)+"%"}}/></div>
-      <small>{fmt(rows.length-total,0)} ungraded · {fmt(rows.length,0)} listings</small>
+      <small>{fmt(rows.length-total,0)} ungraded · {fmt(rows.length,0)} {report.isRadar?"shares":"listings"}</small>
     </div>
     <div className="tr-notes">
       <b>{report.isRadar?"Trend Radar · Chance of a higher close":!report.recordedAt?"No eligible forecast saved":legacy?"Earlier model · Up estimates only":"Saved before the session"}</b>
-      <p>{report.isRadar?"A 50% or higher estimate counts as Up. Lower estimates count as Flat or lower. Each exchange listing is checked separately.":!report.recordedAt?"Grading starts when a forecast saved before the open has a matching close.":
+      <p>{report.isRadar?"A 50% or higher estimate counts as Up. Lower estimates count as Flat or lower. Each security counts once, using the first qualifying listing.":!report.recordedAt?"Grading starts when a forecast saved before the open has a matching close.":
         all?(legacy?"Each saved estimate is scored as Up at 50% or above, otherwise Flat or lower.":"Each saved estimate is scored by its most likely outcome — Up, Flat or Down.") :
         (legacy?"Only estimates of at least 55% Up count.":"Up or Down requires at least 55%.")} Both closes are required.</p>
       {coverage>0&&<p>{all&&legacy?"Always choosing flat or lower scored "+rate(coverage-higher,coverage)+". ":""}One session cannot establish reliability.</p>}
@@ -68,7 +69,7 @@ function Results({report,stocks,markets,open,us}){
   const start=page*size
   const change=set=>e=>{set(e.target.value);go(0)}
   return <>
-    <p className="tr-period">Latest close <b>{day(report.latest)}</b> · Prior close <b>{day(report.prior)}</b> · {us?"USD":"INR"}</p>
+    <p className="tr-period">Latest close <b>{day(report.latest)}</b> · Prior close <b>{day(report.prior)}</b> · {us?"USD":"INR"}<br/><small>Updates automatically when the completed trading files arrive.</small></p>
     {!report.isRadar&&<><div className="tr-markets">{Object.entries(report.indices).map(([id,values])=>{
       const market=markets.find(m=>m.symbol===id)
       return market&&<Market key={id} {...{market,values,open}}/>
@@ -84,7 +85,7 @@ function Results({report,stocks,markets,open,us}){
         <div><h3>Session results</h3><small>Actual direction compares the two closes. A dash means no price was recorded.</small></div>
         <div className="tr-tools">
           <label><Search size={16}/><input aria-label="Search session results" placeholder="Find a share" value={query} onChange={change(search)}/></label>
-          {!us&&<select aria-label="Exchange" value={venue} onChange={change(setVenue)}><option value="">All exchanges</option><option>NSE</option><option>BSE</option></select>}
+          {!us&&!report.isRadar&&<select aria-label="Exchange" value={venue} onChange={change(setVenue)}><option value="">All exchanges</option><option>NSE</option><option>BSE</option></select>}
           <select aria-label="Result" value={result} onChange={change(choose)}>{filters.filter(f=>!all||f!=="Below 55%"||rows.some(r=>r.result==="Below 55%")).map(f=><option key={f}>{f}</option>)}</select>
         </div>
       </div>
@@ -97,30 +98,19 @@ function Results({report,stocks,markets,open,us}){
   </>
 }
 
-export function RadarResults({region,stocks,open}){
+export function RadarResults({region,stocks,open,currentCount,date}){
   const {data,error}=useData("tracker-"+region+".json")
-  const [ordered,setOrdered]=useState(false)
-  const report=useMemo(()=>{
-    if(!data?.radar?.rows||data.radar.asOf!==data.prior)return null
-    const rows={}
-    for(const [symbol,[up,aligned]] of Object.entries(data.radar.rows)){
-      if(ordered&&!aligned)continue
-      const [prior,latest]=data.rows[symbol]||[]
-      rows[symbol]=[prior,latest,[up,null]]
-    }
-    return {...data,rows,isRadar:true,version:1,recordedAt:data.radar.recordedAt}
-  },[data,ordered])
+  const report=useMemo(()=>radarReport(data,stocks),[data,stocks])
   if(error)return <ErrorBox/>
   if(!data)return <p>Loading Radar results…</p>
-  if(!report)return <section><h3>Waiting for the next close</h3><p>No Trend Radar screen was saved before the {day(data.latest)} session. Results appear after a saved forecast has a matching session.</p></section>
   return <div className="tracker">
-    <div className="subhead">
-      <h3>Trend Radar results</h3>
-      <div className="ranges">{["All matches","Ordered SMAs"].map((label,i)=>
-        <button key={label} className={ordered===!!i?"chosen":""} aria-pressed={ordered===!!i} onClick={()=>setOrdered(!!i)}>{label}</button>)}</div>
-    </div>
-    <p>Shares above all four averages at the prior close, including those that later fell below. Ordered SMAs require 10 &gt; 20 &gt; 50 &gt; 200.</p>
-    <Results key={String(ordered)} {...{report,stocks,open}} us={region==="us"}/>
+    <h3>Trend Radar results</h3>
+    <p className="radar-summary">
+      {currentCount!=null&&date===data.latest&&<span><b>{fmt(currentCount,0)} current matches</b> · {day(date)} · Awaiting the next close</span>}
+      {report&&<span><b>{fmt(Object.keys(report.rows).length,0)} earlier matches</b> · {day(report.prior)} · Results below</span>}
+    </p>
+    {report?<Results key={report.latest} {...{report,stocks,open}} us={region==="us"}/>:
+      <p>No eligible screen was saved before the {day(data.latest)} session. Results appear after the next matched close.</p>}
   </div>
 }
 
@@ -135,6 +125,6 @@ export default function Tracker({stocks,markets,open}){
       {["india","us"].map(r=><button key={r} className={region===r?"chosen":""} onClick={()=>set(r)}>{r==="india"?"India":"US-listed sample"}</button>)}
     </div></div>
     {error||(us&&missing)?<ErrorBox/>:!report||!directory.length?<p>Loading completed sessions…</p>:
-      <Results key={region} {...{report,markets,open,us}} stocks={directory}/>}
+      <Results key={region+report.latest} {...{report,markets,open,us}} stocks={directory}/>}
   </div>
 }

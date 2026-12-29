@@ -1,5 +1,5 @@
 import {lazy,Suspense,useRef,useState,useEffect,useMemo} from "react"
-import {ArrowRight,ArrowUpRight,Mouse,Globe2,ChevronDown,ChevronUp,MoveUpRight,MoveDownRight,Search} from "lucide-react"
+import {ArrowRight,Mouse,Globe2,ChevronDown,ChevronUp,MoveUpRight,MoveDownRight,Search} from "lucide-react"
 import {gsap} from "gsap"
 import {Logo,Spark,day,fmt,pct,tone,reduced,webgl} from "./common"
 import {landscape,resizeTower,paint,drawFlat} from "./art"
@@ -78,7 +78,7 @@ export default function Intro({data,enter,enabled}){
     <header className="top intro-ui"><Logo onClick={()=>setGlobal(false)}/>
       <div className="intro-right"><span className="asof"><span className="dot"/>{received?received+"/"+stocks.length+" quotes · May be delayed":"Saved closes · "+day(data.asOf)}</span>
       <button className="intro-search" onClick={()=>enter("dashboard/search")}><Search size={16}/>Search shares</button>
-      <button className="skip" onClick={()=>enter()}>Skip intro <ArrowUpRight size={16}/></button></div>
+      </div>
     </header>
     <div className="copy intro-ui">
       <div className="eyebrow"><span className="line"/>{global?"Global markets":"Indian markets"}</div>

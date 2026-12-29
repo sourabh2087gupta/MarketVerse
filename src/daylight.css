@@ -1,0 +1,73 @@
+/* The intro retains its cinematic palette. The dashboard theme covers all eight views. */
+.dashboard header .theme-switch{padding-inline:12px}
+.dashboard header .theme-switch svg{flex:none}
+.dashboard .guide{background:var(--panel);line-height:1.45}
+.dashboard .guide strong{color:var(--mint);font-size:16px}
+.dashboard .guide p{margin:4px 0}
+#root .dashboard:has(.guide){padding-bottom:220px}
+@media(max-width:980px){
+  #root .dashboard header .search{width:40px;min-height:42px;justify-content:center;padding:0;gap:0;font-size:0}
+  #root .dashboard header kbd{display:none}
+}
+@media(max-width:480px){
+  #root .dashboard header .btn,#root .dashboard header .search,#root .dashboard header .install-app{width:36px;height:38px;min-height:38px;padding:0}
+  #root .dashboard header{gap:4px}
+  #root .dashboard header .brand{font-size:19px;gap:4px}
+  #root .dashboard header .brand img{width:24px;height:24px}
+}
+@media(max-width:355px){
+  #root .dashboard header .brand{font-size:17px}
+  #root .dashboard header .brand img{width:20px}
+  #root .dashboard header .btn,#root .dashboard header .search,#root .dashboard header .install-app{width:32px}
+  #root .dashboard header .logo-trigger{padding:5px 2px}
+}
+.daylight{color-scheme:light}
+.daylight body{background:#edf4f7!important;color:#142d40!important}
+.daylight .ambient{background:linear-gradient(155deg,#dceff1 0,#f2f6fa 48%,#edf5f6)}
+.daylight .ocean:after{background:none}
+.daylight .ambient video{opacity:.053;mix-blend-mode:multiply}
+.daylight .dashboard{
+  --mint:#00755f;--red:#c42443;--panel:#fff;--muted:#486174;--stroke:#cbdce3;
+  --soft:#edf4f7;--active:#d8f4ec;--text:#102e40
+}
+.daylight .dashboard :is(header,nav,main>p,main>h1,footer){text-shadow:none}
+.daylight .dashboard :is(section,.tr-market,.markets button,dialog,.price-chart.expanded,.market-detail.is-full,.market-detail:fullscreen){
+  background:#fffffffa;border-color:var(--stroke);box-shadow:0 5px 20px #21466409
+}
+.daylight .dashboard :is(.company-grid .quote-panel,.company-grid .analysis,.forecast-overview){background:linear-gradient(140deg,#f8fffd,#fff 48%)}
+.daylight .dashboard :is(.btn,.install-app,.search,.logo-trigger,.plot-tools button,.rank-options select,select,input,.tr-tools label,.tr-pages button,.list-tools select,.watch-editor,.tr-badge,.tr-period b,.direction .confidence b,.prediction,.aspects strong,.extremes strong,.session-label,.ma-switches button,.watch-plus,.forecast-counts button,.row-actions button:last-child){
+  color:var(--text)
+}
+.daylight .dashboard :is(.search,.btn,.install-app,.watch-bar .ranges,.radar-modes,.tr-tools label,.tr-pages button,.list-tools select,select,input,.watch-editor,.plot-type,.switcher,.watch-plus,.radar .row-actions button:last-child){background:#fff;border-color:var(--stroke)}
+.daylight .dashboard :is(.sizes button,.latestQuote,.tr-badge,.sessions thead th,.tr-list th,.ranks .scroll tr,.radar .scroll th,.company-grid .switcher,.company-grid .latestQuote,.period-returns button,.plot-type,.lookup,.world .previewing,.matches .selected,.matches button:hover,.world button:hover){background:var(--soft);color:#304f64}
+.daylight .dashboard :is(nav a,footer,main>p,.reason,.distribution,.company-links,.source a,.aspects li,.analysis>p,.company-grid .switcher button,.session-update,.risk,.rank-options label,.direction .confidence,.markets small,.index-stamp,.tr-period,.tr-pages,.tr-notes p,.market-key,.tracker small,.latestQuote strong.closed,.pin,.tr-list td:before,.ranks td,.scroll th,.ranks .scroll td:before,.radar .scroll td:before,.sessions th,.plot-tools button,.market-detail small,.world .flat){color:var(--muted)}
+.daylight .dashboard :is(.watch-plus,.watch-bar .add-share,.ranges .chosen,.sizes .active,.sizes button:hover,.switcher button[aria-pressed=true],.plot-type button[aria-pressed=true],.forecast-counts button[aria-pressed=true],.tr-badge.green,.world .chosen,.period-returns button[aria-pressed=true],.btn:hover,.ma-switches button[aria-pressed=true]){background:var(--active);color:var(--mint)}
+.daylight .dashboard :is(.green,.lean-up,nav .current,nav a:hover,.tr-market:hover,.direction .rise,.markets button:hover .open){color:var(--mint)}
+.daylight .dashboard :is(.red,.lean-down,.direction .fall,.aspects>div+div h3){color:var(--red)}
+.daylight .dashboard .tr-badge.red{background:#ffecf0;color:var(--red)}
+.daylight .dashboard .aspects>div+div{--accent:var(--red)}
+.daylight .dashboard .primary{background:#00755f;color:white}
+.daylight .dashboard :is(.pin[aria-pressed=true],.watch-grid h3 svg,.risk-flag){color:#935d00}
+.daylight .dashboard .dial{background:conic-gradient(var(--mint) var(--chance),#e7eff4 0)}
+.daylight .dashboard :is(.forecast-counts button:hover,.listing:hover,.tr-list tr:hover,.markets button:hover){background:#ecf9f6}
+.daylight .dashboard .tiles :is(button,small){color:#092839}
+.daylight .dashboard .planet{background:radial-gradient(closest-side,#98c8dc,#edf5f9);border-radius:12px}
+.daylight .dashboard .market-tip{background:white;color:var(--text)}
+.daylight .dashboard .market-tip small{color:var(--muted)}
+.daylight .dashboard .radar .scroll td[data-col]:before{filter:brightness(.58)}
+.daylight .dashboard .radar .scroll th[style]{color:color-mix(in srgb,var(--ink) 57%,black)!important}
+.daylight .dashboard .disclaimer{color:var(--muted)}
+.daylight .dashboard .guide{box-shadow:0 8px 34px #16394930;border-color:#8bcaba}
+.daylight .dashboard .controls .btn[style]{background:#11263a}
+.daylight .dashboard :is(.tr-tools input,.lookup input){background:transparent}
+.daylight .dashboard .sessions .forming{background:#def5ed}
+
+.daylight .dashboard .watch-grid .listing span:nth-child(2) small{color:#526c7d}
+.daylight .dashboard :is(.tr-list th,.watch-columns,.watch-head){color:#385466}
+.daylight .dashboard header .theme-switch{color:var(--mint)}
+@media(max-width:370px){
+  .watch-heading .list-tools label{flex-basis:110px}
+  .watch-heading .list-tools{flex-wrap:nowrap}
+  .watch-heading .list-tools .btn{flex:none}
+  .watch-bar .ranges button,.watch-bar .add-share{padding-inline:6px;font-size:11px}
+}

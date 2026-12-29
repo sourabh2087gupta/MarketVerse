@@ -1,11 +1,11 @@
-import {useStatements,JumpLinks,Analysis,Peers,sectorPeers} from "./Company"
+import {useStatements,JumpLinks,Analysis} from "./Company"
 import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
 import Quote,{useQuote} from "./Quote"
 import {ShareForecast} from "./Forecast.jsx"
-import {useState,useEffect,useMemo} from "react"
-import {Play,ChevronDown,Plus,X,History,ArrowUpRight,ArrowDownRight,RotateCcw} from "lucide-react"
-import {fmt,pct,day,tone,load,useData,ErrorBox,Disclaimer,reduced} from "./common"
+import {useState,useEffect} from "react"
+import {ChevronDown,Plus,X,ArrowUpRight,ArrowDownRight} from "lucide-react"
+import {fmt,day,load,useData,ErrorBox,Disclaimer} from "./common"
 import {Chart,Ranges,colors} from "./Charts"
 
 function Meter({row}){
@@ -21,23 +21,16 @@ function Meter({row}){
     <Disclaimer/>
   </section>
 }
-export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
+export function Share({stock:s,choose,status,watch,compare}){
   const heading=<div className="symbol-group"><button onClick={choose} className="symbol">{s.symbol}<ChevronDown size={20}/></button><Pin symbol={s.symbol} watch={watch}/></div>
   const {data,error}=useData(s.file)
   const {data:next}=useData("next-india.json")
   const position=next?.rows.findIndex(r=>r[0]===s.symbol)??-1
-  const [range,setRange]=useState("1D"), [at,pick]=useState(""),[step,setStep]=useState(0)
-  const quote=useQuote(s.symbol,!!status&&!at&&!s.archiveOnly)
+  const [range,setRange]=useState("1D")
+  const quote=useQuote(s.symbol,!!status&&!s.archiveOnly)
   const reports=useStatements(s.symbol,status?.statements)
-  const peers=useMemo(()=>sectorPeers(stocks,s),[stocks,s])
   const row=data?.forecasts.findLast(r=>r[0]===s.date)
-  const session=data?.bars.findIndex(r=>r[0]===at)
-  const bars=useMemo(()=>at?data.bars.slice(0,session+1+step):data?.bars,[data,at,session,step])
-  useEffect(()=>{
-    if(!step||step>=5)return
-    const timer=setTimeout(()=>setStep(step+1),440)
-    return ()=>clearTimeout(timer)
-  },[step])
+  const bars=data?.bars
   if(!s.file)return <><section>{heading}
     <p>{s.name} · BSE {s.code} · {s.isin}</p>
     {status&&<Quote quote={quote}/>}
@@ -46,49 +39,31 @@ export function Share({stock:s,stocks,choose,status,watch,compare,open,pair}){
     {reports&&<div className="share company-grid"><Analysis stock={s} data={reports}/></div>}</>
   if(error)return <ErrorBox/>
   if(!data)return <div className="center">Loading prices…</div>
-  const recent=data.bars.slice(0,-5)
   const final=bars.at(-1)
-  const select=d=>{pick(d);setStep(0)}
   return <>
     <div className="share company-grid">
       <div className="stack company-main">
         <section className="quote-panel">
           <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
           <p>{s.name}{s.archiveOnly?" · Historical prices only":s.exchange?" · Exchange prices"+(data.bars[0][0]<"2024-07-09"?" with earlier Yahoo Finance history":""):""}</p>
-          <JumpLinks peers={!at&&peers.length>0&&s.move!=null}/>
-          <Quote quote={quote} enabled={!!status&&!at&&!s.archiveOnly} bars={bars}>
+          <JumpLinks/>
+          <Quote quote={quote} enabled={!!status&&!s.archiveOnly} bars={bars}>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}
           </Quote>
           <small>Saved history · {day(bars[0][0])} – {day(final[0])}</small>
-          <PriceChart quote={quote} bars={bars} range={range} setRange={setRange} intraday={!at&&status?.intraday} symbol={s.symbol} compare={!at&&compare}/>
+          <PriceChart quote={quote} bars={bars} range={range} setRange={setRange} intraday={status?.intraday} symbol={s.symbol} compare={compare}/>
         </section>
         <PriceHistory bars={bars}/>
-        <section className="machine"><div className="subhead"><h3><History size={19}/>Time machine</h3>
-          <button disabled={!at} onClick={()=>select("")}><RotateCcw size={14}/>Latest</button></div>
-          {recent.length?<><p>Pick a past session. Play reveals the next five closes.</p>
-            <div className="controls">
-              <input type="date" aria-label="Past session" min={recent[0][0]} max={recent.at(-1)[0]} value={at}
-                onChange={e=>{const d=e.target.value;if(d)select(recent.findLast(r=>r[0]<=d)?.[0]||recent[0][0])}}/>
-              <button className="primary" disabled={step>0&&step<5} onClick={()=>{
-                if(!at)pick(recent.at(-1)[0])
-                setStep(reduced()?5:1)
-              }}><Play size={15}/>{step===5?"Replay":"Play"}</button>
-              {step===5?<strong className={tone(final[4]-data.bars[session][4])}>Five-session move {pct(100*(final[4]/data.bars[session][4]-1))}</strong>:step>0?<small>Day {step} of 5</small>:null}
-            </div><small>Non-trading dates use the previous available session.</small></>:<p>No completed replays yet.</p>}
-        </section>
       </div>
       <div className="stack company-side">
-        <Analysis stock={s} bars={bars} data={reports} replay={!!at}/>
-        {!at&&(data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
-        {!at&&position>=0&&next.asOf===s.date&&<section>
+        <Analysis stock={s} bars={bars} data={reports}/>
+        {(data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
+        {position>=0&&next.asOf===s.date&&<section>
           <ShareForecast stock={s} data={next} probability={next.rows[position][1]} enabled={!!status}/>
           <Disclaimer/>
         </section>}
       </div>
     </div>
-    {!at&&<div className="company-grid report-grid">
-      {peers.length>0&&s.move!=null&&<Peers stock={s} {...{peers,open,pair}}/>}
-    </div>}
   </>
 }
 export function Compare({group,add,remove,replace,intraday}){

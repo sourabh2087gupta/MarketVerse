@@ -1,4 +1,7 @@
 import gzip
+import io
+import csv
+import zipfile
 import json
 import tempfile
 import unittest
@@ -8,10 +11,25 @@ from unittest.mock import patch,MagicMock
 
 from daily_feed import DailyFeed
 from pipeline.cloud import cutoff,save
+from pipeline.exchange import nse_daily
 from tools.build_feed import build
 
 
 class DailyUpdateTests(unittest.TestCase):
+    def test_nse_fallback_checks_session_and_maps_close_not_last_trade(self):
+        sample=("TradDt,Src,Sgmt,TckrSymb,SctySrs,PrvsClsgPric,OpnPric,HghPric,LwPric,"
+                "LastPric,ClsPric,TtlTradgVol,TtlNbOfTxsExctd\n"
+                "2026-12-29,NSE,CM,TEST,SM,99,100,110,95,103,104,900,12\n")
+        payload=io.BytesIO()
+        with zipfile.ZipFile(payload,"w") as f:
+            f.writestr("sample.csv",sample)
+        with patch("pipeline.exchange.request",return_value=payload.getvalue()):
+            row=next(csv.DictReader(io.StringIO(nse_daily(datetime(2026,12,29).date()).decode())))
+            self.assertEqual([row[k] for k in ("SYMBOL","SERIES","DATE1","CLOSE_PRICE","TTL_TRD_QNTY")],
+                             ["TEST","SM","29-Dec-2026","104","900"])
+            with self.assertRaises(ValueError):
+                nse_daily(datetime(2026,12,28).date())
+
     def test_session_boundaries(self):
         utc=datetime(2026,12,28,10,29,tzinfo=timezone.utc)
         self.assertEqual(cutoff(utc,"India"),"2026-12-27")

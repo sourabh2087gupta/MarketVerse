@@ -1,5 +1,5 @@
 // Only the app shell and dated snapshots are eligible. Never cache live API responses.
-const cacheName="marketverse-offline-v3"
+const cacheName="marketverse-offline-v4"
 const asset=/^\/assets\/[\w.-]+\.(js|css|woff2)$/
 const snapshot=/^\/data\/(index|benchmarks|listings|RELIANCE|(next|radar|tracker)-(india|us))\.json$/
 const base=["/","/data/index.json","/data/benchmarks.json","/data/listings.json","/data/RELIANCE.json"]
@@ -24,7 +24,7 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
   await self.skipWaiting()
 })()))
 self.addEventListener("activate",event=>event.waitUntil(Promise.all([
-  caches.delete("marketverse-offline-v1"),caches.delete("marketverse-offline-v2"),self.clients.claim()
+  caches.delete("marketverse-offline-v1"),caches.delete("marketverse-offline-v2"),caches.delete("marketverse-offline-v3"),self.clients.claim()
 ])))
 self.addEventListener("message",event=>{
   if(!Array.isArray(event.data?.assets))return
@@ -51,7 +51,7 @@ self.addEventListener("fetch",event=>{
   event.respondWith((async()=>{
     const saved=await previous
     if(saved&&asset.test(path))return saved
-    if(saved&&event.request.cache!=="reload"){
+    if(saved&&event.request.cache!=="reload"&&!path.startsWith("/data/tracker-")){
       return await Promise.race([fresh,new Promise(done=>setTimeout(done,280))])||saved
     }
     return await fresh||saved||(path==="/"&&await caches.match("./offline.html"))||Response.error()

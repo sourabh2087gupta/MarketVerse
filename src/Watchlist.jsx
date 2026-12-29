@@ -1,7 +1,10 @@
 import {useEffect,useState,useMemo,useRef} from "react"
 import {Star,Plus,TrendingUp,TrendingDown,ChevronDown,Pencil,Trash2,X} from "lucide-react"
-import {day,fmt,pct,tone} from "./common"
+import {day,fmt,pct,tone,useData} from "./common"
 import {listKey,readLists,updateLists} from "./watchlists.js"
+import {marked,useQuotes} from "./marketQuotes"
+import {Direction} from "./Forecast.jsx"
+import {evaluate,summarize} from "./tracker.js"
 import "./watchlist.css"
 
 export function useWatchlist(){
@@ -52,20 +55,18 @@ function ListEditor({watch,mode,close}){
   </dialog>
 }
 
-function WatchHeading({watch,add}){
+function WatchHeading({watch}){
   const [editor,edit]=useState(null)
   const close=()=>edit(null)
   useEffect(()=>{edit(null)},[watch.active,watch.name])
   return <div className="subhead watch-heading">
-    <div className="watch-title"><button className="watch-plus" aria-label="Add listing" title={"Add a share to "+watch.name} onClick={add}><Plus size={23}/></button><h1>Watchlist</h1></div>
+    <div className="watch-title"><button className="watch-plus" aria-label="Create watchlist" title="Create watchlist" onClick={()=>edit("create")}><Plus size={23}/></button><h1>Watchlist</h1></div>
     <div className="list-tools">
-      <label><select aria-label="Active watchlist" value={watch.active} onChange={e=>e.target.value==="new"?edit("create"):watch.change("switch",Number(e.target.value))}>
+      <label><select aria-label="Active watchlist" value={watch.active} onChange={e=>watch.change("switch",Number(e.target.value))}>
         {watch.lists.map((l,i)=><option key={i} value={i}>{l.name} ({l.symbols.length})</option>)}
-        <option value="new">＋ New watchlist</option>
       </select><ChevronDown size={16}/></label>
       <button className="btn" title="Rename watchlist" aria-label="Rename watchlist" onClick={()=>edit("rename")}><Pencil size={16}/></button>
       {watch.lists.length>1&&<button className="btn" title="Delete watchlist" aria-label="Delete watchlist" onClick={()=>edit("remove")}><Trash2 size={16}/></button>}
-      <button className="btn green" onClick={()=>edit("create")}><Plus size={16}/>New list</button>
     </div>
     {editor&&<ListEditor mode={editor} watch={watch} close={close}/>}
   </div>
@@ -95,13 +96,49 @@ function Listing({stock:s,watch,open,asOf}){
     <button disabled={s.missing} onClick={()=>open(s)}>
       <span><strong>{s.ticker||s.symbol}</strong> <small>{s.missing?"":s.exchange||"NSE"} {s.sme?"SME":""}</small>
         <small>{s.name}</small></span>
-      <span>{s.price==null?"—":"₹"+fmt(s.price)}{s.date&&s.date!==asOf&&<small>{day(s.date)}</small>}</span>
+      <span>{s.price==null?"—":"₹"+fmt(s.price)}{s.stamp?<small>{s.stamp}</small>:s.date&&s.date!==asOf&&<small>{day(s.date)}</small>}</span>
       <em className={s.move?tone(s.move):""}>{s.move==null?"—":pct(s.move)}</em>
     </button>
   </div>
 }
 
-export default function Watchlist({data,watch,open,add}){
+function Columns(){
+  return <div className="watch-columns"><span>Share</span><span>Price (₹)</span><span>Change %</span></div>
+}
+
+function WatchForecasts({items,open}){
+  const {data:report,error:reportError}=useData("tracker-india.json")
+  const {data:next,error:nextError}=useData("next-india.json",report?.latest)
+  const estimates=useMemo(()=>new Map(next?.rows||[]),[next])
+  const rows=items.map(stock=>({stock,...evaluate(report?.rows[stock.symbol]||[],true)}))
+  const {correct,total}=summarize(rows)
+  return <section className="watch-forecasts">
+    <div className="subhead"><h3>Forecast Tracker</h3>
+      {report&&<small>{correct} of {total} graded forecasts correct · {rows.length-total} ungraded</small>}</div>
+    <p>{next&&(!report||next.asOf>=report.latest)&&<>Next session estimates use the {day(next.asOf)} close. </>}
+      {report&&<>Results compare {day(report.prior)} with {day(report.latest)}.</>}</p>
+    <div className="watch-head"><span>Share</span><span>Next session</span><span>Prior forecast</span><span>Prior close</span><span>Latest close</span><span>Result</span></div>
+    {rows.map(({stock:s,prior,latest,prediction,result,move,probability})=>{
+      const up=estimates.get(s.symbol)
+      const [down,warning]=next?.details?.[s.symbol]||[]
+      const ready=next&&(!report||next.asOf>=report.latest)
+      return <div key={s.symbol} className="watch-result">
+        <button disabled={s.missing} onClick={()=>open(s)}><b>{s.ticker||s.symbol}</b><small>{s.exchange||"NSE"} · {s.name}</small></button>
+        <div data-label="Next session">{!ready?(nextError?"Unavailable":next?"Awaiting new estimates":"Updating…"):Number.isFinite(up)&&Number.isFinite(down)?
+          <><Direction up={up} down={down}/>{warning&&<small className="risk-flag">{warning}</small>}</>:"No forecast"}</div>
+        <div data-label="Prior forecast">{!report?(reportError?"Unavailable":"Loading…"):prediction}
+          {report&&Number.isFinite(probability)&&<small>{fmt(probability*100,1)}%</small>}</div>
+        {[prior,latest].map((v,i)=><div key={i} data-label={i?"Latest close":"Prior close"}>{v?"₹"+fmt(v[1]):"—"}</div>)}
+        <div data-label="Result"><b className={result==="Correct"?"green":result==="Incorrect"?"red":""}>{report?result:"—"}</b>
+          {move!=null&&<small className={tone(move)}>{pct(move)}</small>}</div>
+      </div>
+    })}
+  </section>
+}
+
+export default function Watchlist({data,watch,open,add,enabled}){
+  const [tracking,track]=useState(false)
+  const quotes=useQuotes(watch.symbols,enabled&&!tracking,30000)
   const [venue,choose]=useState("")
   const [sme,limit]=useState(false)
   const [direction,sort]=useState(1)
@@ -109,17 +146,25 @@ export default function Watchlist({data,watch,open,add}){
   const current=useMemo(()=>data.stocks.filter(s=>s.file&&s.date===data.asOf&&Number.isFinite(s.move)
     &&(!venue||(s.exchange||"NSE")===venue)&&(!sme||s.sme)).sort((a,b)=>b.move-a.move),[data,venue,sme])
   const movers=direction===1?current.filter(s=>s.move>0).slice(0,8):current.filter(s=>s.move<0).slice(-8).reverse()
+  const items=watch.symbols.map(symbol=>index.get(symbol)||{symbol,missing:true,name:"Outside the current directory"})
   const row=s=><Listing key={s.symbol} stock={s} watch={watch} open={open} asOf={data.asOf}/>
   return <>
-    <WatchHeading watch={watch} add={add}/>
-    <p>{watch.temporary?"Storage unavailable. Changes last until you reload.":"Stars update the selected list in this browser."} Prices reflect each listing’s last recorded close.</p>
-    <div className="watch-grid">
+    <WatchHeading watch={watch}/>
+    <div className="subhead watch-bar">
+      <div className="ranges">
+        <button className={!tracking?"chosen":""} aria-pressed={!tracking} onClick={()=>track(false)}>Shares</button>
+        <button className={tracking?"chosen":""} aria-pressed={tracking} onClick={()=>track(true)}>Forecast Tracker</button>
+      </div>
+      <button className="btn green add-share" onClick={add} title={"Add a share to "+watch.name}><Plus size={16}/>Add share</button>
+    </div>
+    {watch.temporary&&<p role="status">Storage unavailable. Changes last until reload.</p>}
+    {tracking?(items.length?<WatchForecasts items={items} open={open}/>:<section><h3>Forecast Tracker</h3><p>Add a share to {watch.name} to see its predictions and previous results.</p></section>):<div className="watch-grid">
       <section>
-        <div className="subhead"><h3><Star size={18}/>{watch.name}</h3><small>{watch.symbols.length} saved</small></div>
-        {watch.symbols.length?watch.symbols.map(symbol=>row(index.get(symbol)||{symbol,missing:true,name:"Outside the current directory"})):
+        <div className="subhead"><h3><Star size={18}/>{watch.name}</h3><small>{items.length} saved</small></div>
+        {items.length?<><Columns/>{items.map(s=>row(s.missing?s:marked(s,quotes[s.symbol])))}
+          <small>Change from previous close · Quotes may be delayed. Stars remove shares from this list.</small></>:
           <div className="empty-watch"><Star size={32}/><h3>Keep your shares together</h3>
-            <p>Use + beside Watchlist or star a listing on its chart to add it to this list.</p>
-            <button className="btn" onClick={add}>Search the directory</button></div>}
+            <p>Choose Add share or star a stock on its chart to save it here.</p></div>}
       </section>
       <section>
         <div className="subhead"><h3>Market movers</h3><small>{day(data.asOf)}</small></div>
@@ -130,9 +175,10 @@ export default function Watchlist({data,watch,open,add}){
         <Breadth rows={current}/>
         <div className="directions">{[[1,"Gainers",TrendingUp],[-1,"Decliners",TrendingDown]].map(([n,label,Icon])=>
           <button key={n} aria-pressed={direction===n} onClick={()=>sort(n)}><Icon size={16}/>{label}</button>)}</div>
+        <Columns/>
         {movers.length?movers.map(row):<p>No matching moves.</p>}
         <small>Largest changes since each listing’s prior close. Dual listings count separately. Corporate actions can affect unadjusted prices.</small>
       </section>
-    </div>
+    </div>}
   </>
 }

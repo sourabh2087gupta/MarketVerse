@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react"
+import { createContext, useEffect, useState } from "react"
 import {dataPath} from "./endpoints"
 
+export const LightTheme=createContext(false)
 export const fmt=(n, digits=2)=>n?.toLocaleString("en-IN",{minimumFractionDigits:digits,maximumFractionDigits:digits})
 export const pct=n=>(n>0?"+":"")+fmt(n)+"%"
 export const day=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):""
@@ -8,12 +9,12 @@ export const tone=n=>n<0?"red":"green"
 export const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches
 export const webgl=()=>{try{return Boolean(document.createElement("canvas").getContext("webgl2"))}catch{return false}}
 const cache=new Map()
-async function readMarketData(file){
+async function readMarketData(file,refresh=false){
   for(let attempt=0;attempt<3;attempt++){
     const ctrl=new AbortController()
     const timer=setTimeout(()=>ctrl.abort(),15000)
     try{
-      const res=await fetch(dataPath(file),{cache:attempt?"reload":"no-cache",signal:ctrl.signal})
+      const res=await fetch(dataPath(file),{cache:refresh||attempt?"reload":"no-cache",signal:ctrl.signal})
       if(res.ok){
         const data=await res.json()
         if(file==="index.json"&&(!data?.stocks?.length||!Array.isArray(data.world)))throw Error(file)
@@ -35,14 +36,49 @@ export function load(file){
   }).catch(e=>{cache.delete(file);throw e}))
   return cache.get(file)
 }
-export function useData(file){
+export function useData(file,minimumDate){
   const [state,set]=useState({})
   useEffect(()=>{
     if(!file)return
     let live=true
-    load(file).then(data=>live&&set({file,data}),()=>live&&set({file,error:true}))
-    return ()=>{live=false}
-  },[file])
+    load(file).then(async data=>{
+      if(live&&minimumDate&&data.asOf<minimumDate){
+        const fresh=await readMarketData(file,true)
+        if(fresh.asOf>=minimumDate){
+          data=fresh
+          cache.set(file,Promise.resolve(fresh))
+        }
+      }
+      if(live)set({file,data})
+    }).catch(()=>live&&set({file,error:true}))
+    if(!/^tracker-(india|us)\.json$/.test(file))return ()=>{live=false}
+    // Recheck the report even when a suspended PWA missed the release change.
+    let checking=false
+    async function sync(){
+      if(!live||checking||document.hidden||!navigator.onLine)return
+      checking=true
+      try{
+        const fresh=await readMarketData(file,true)
+        if(!live||!fresh.rows||!(fresh.prior<fresh.latest))return
+        const old=await cache.get(file)?.catch(()=>null)
+        if(!live||old?.latest>fresh.latest)return
+        cache.set(file,Promise.resolve(fresh))
+        set({file,data:fresh})
+      }catch{/* Keep the dated report and retry automatically. */}
+      finally{checking=false}
+    }
+    const timer=setInterval(sync,120000)
+    document.addEventListener("visibilitychange",sync)
+    window.addEventListener("online",sync)
+    window.addEventListener("pageshow",sync)
+    return ()=>{
+      live=false
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange",sync)
+      window.removeEventListener("online",sync)
+      window.removeEventListener("pageshow",sync)
+    }
+  },[file,minimumDate])
   return state.file===file?state:{}
 }
 export {default as Logo} from "./Brand"

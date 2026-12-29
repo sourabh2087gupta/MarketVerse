@@ -5,6 +5,7 @@ import io
 import json
 import time
 import threading
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
@@ -40,6 +41,26 @@ def report_path(exchange, day):
     return HISTORY/f"{exchange}-{day}.csv.gz"
 
 
+def nse_daily(day):
+    """Normalize the NSE capital-market bhavcopy when the delivery report is late."""
+    url=f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
+    with zipfile.ZipFile(io.BytesIO(request(url))) as archive:
+        files=archive.infolist()
+        if len(files)!=1 or files[0].file_size>16_000_000:
+            raise ValueError("Unexpected NSE archive")
+        raw=archive.read(files[0]).decode("utf-8-sig")
+    output=io.StringIO()
+    writer=csv.writer(output,lineterminator="\n")
+    writer.writerow("SYMBOL SERIES DATE1 PREV_CLOSE OPEN_PRICE HIGH_PRICE LOW_PRICE LAST_PRICE CLOSE_PRICE AVG_PRICE TTL_TRD_QNTY TURNOVER_LACS NO_OF_TRADES DELIV_QTY DELIV_PER".split())
+    for row in csv.DictReader(io.StringIO(raw)):
+        if row["TradDt"]!=day.isoformat() or row["Src"]!="NSE" or row["Sgmt"]!="CM":
+            raise ValueError("Wrong exchange or session")
+        writer.writerow([row["TckrSymb"],row["SctySrs"],day.strftime("%d-%b-%Y"),
+                         row["PrvsClsgPric"],row["OpnPric"],row["HghPric"],row["LwPric"],
+                         row["LastPric"],row["ClsPric"],"",row["TtlTradgVol"],"",row["TtlNbOfTxsExctd"],"",""])
+    return output.getvalue().encode()
+
+
 def fetch_report(args):
     exchange, day = args
     path=report_path(exchange,day)
@@ -61,6 +82,15 @@ def fetch_report(args):
     except requests.RequestException as exc:
         if exc.response is not None and exc.response.status_code==429:
             time.sleep(30)
+            return False
+    if exchange=="NSE":
+        try:
+            raw=nse_daily(day)
+            if raw.count(b"\n")>1500:
+                save(path,gzip.compress(raw,compresslevel=2))
+                return True
+        except (requests.RequestException,zipfile.BadZipFile,KeyError,csv.Error,ValueError):
+            pass
     return False
 
 

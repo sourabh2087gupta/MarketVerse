@@ -34,9 +34,7 @@ i{width:1px;height:14px;background:#ffffff32;display:inline-block}
 .intro-right{gap:36px}
 .intro-search{font-size:14px;font-weight:650;color:var(--mint)}
 @media(max-width:719px){.top .intro-right{gap:12px}.intro-search{font-size:12px;gap:4px}}
-@media(max-width:365px){.top .skip{padding:6px}.top .skip svg{display:none}}
-.skip{border-radius:30px;border:1px solid #ffffff38;padding:10px 18px;font-size:13px;font-weight:600;background:#0b152044}
-.skip:hover,.btn:hover{background:#143038}
+.btn:hover{background:#143038}
 .copy{position:absolute;top:45%;left:7.1%;transform:translateY(-50%);pointer-events:none}
 .eyebrow{gap:14px;color:var(--mint);font:600 12px var(--display);letter-spacing:2.9px;text-transform:uppercase}
 .line{width:35px;height:2px;background:var(--mint)}
@@ -71,7 +69,7 @@ i{width:1px;height:14px;background:#ffffff32;display:inline-block}
   .horizon:after{background:linear-gradient(180deg,#030c16a6 0%,#030d19bc 28%,#02132630 56%,#02091794 86%)}
   .intro{min-height:590px;--pad:6vw}
   .top{padding-top:2.5vh}.brand{font-size:24px}.brand img{width:31px;height:31px}
-  .skip{padding:8px 13px;font-size:12px}.asof{display:none}
+  .asof{display:none}
   .copy{top:13%;transform:none;left:var(--pad)}
   .copy h1{font-size:min(15.8vw,8.2vh);margin:1.8vh 0 1.6vh}
   .copy p{font-size:14px;max-width:85vw;line-height:1.55}
@@ -86,10 +84,9 @@ i{width:1px;height:14px;background:#ffffff32;display:inline-block}
   .top .intro-right{gap:10px}
   .top .intro-search{font-size:0;gap:0;width:34px;height:34px;border-radius:50%;background:#07152287;border:1px solid #bde4ff42}
   .top .intro-search svg{width:17px;height:17px}
-  .top .skip{white-space:nowrap}
   .horizon video{object-position:39% center}
   .copy p{text-shadow:0 1px 4px #000}
 }
-@media(max-width:425px){.brand{font-size:20px;gap:4px}.brand img{width:26px;height:26px}.top .skip{padding:7px 9px}.top .skip svg{display:none}}
+@media(max-width:425px){.brand{font-size:20px;gap:4px}.brand img{width:26px;height:26px}}
 @media(max-width:355px){.brand{font-size:18px}.top .intro-right{gap:5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

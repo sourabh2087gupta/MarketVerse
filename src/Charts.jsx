@@ -1,7 +1,7 @@
 import {createChart,CandlestickSeries,HistogramSeries,LineSeries} from "lightweight-charts"
-import {useEffect,useMemo,useRef,useState} from "react"
+import {useContext,useEffect,useMemo,useRef,useState} from "react"
 import {api} from "./endpoints"
-import {fmt,pct,day} from "./common"
+import {fmt,pct,day,LightTheme} from "./common"
 import {periods,comparison,startOfRange,movingAverage,averages} from "./priceHistory"
 
 export const colors=["#50ecc8","#879fff","#ffab65","#f47cba","#d9ea78"]
@@ -68,6 +68,8 @@ function DayChart({bars,comp,line,symbols,intraday}){
 }
 
 function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
+  const light=useContext(LightTheme)
+  const palette=light?["#007c68","#4d59bf","#a34d00","#ac3079","#786100"]:colors
   const intraday=range==="1D"
   const stamp=useMemo(()=>{
     if(endpoints)return t=>t===1?(comp||line?"Open":"Session"):"Close"
@@ -81,15 +83,15 @@ function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
     set("")
     if(!bars?.length&&!shared)return
     const chart=createChart(el.current,{autoSize:true,
-      layout:{background:{color:"transparent"},textColor:"#a9bbca",fontSize:11},
-      grid:{vertLines:{visible:false},horzLines:{color:"#172733"}},
+      layout:{background:{color:"transparent"},textColor:light?"#3e586d":"#a9bbca",fontSize:11},
+      grid:{vertLines:{visible:false},horzLines:{color:light?"#dce7ec":"#172733"}},
       timeScale:{borderVisible:false,minBarSpacing:.025,rightOffset:1,
         ...(intraday?{timeVisible:true,secondsVisible:false,tickMarkFormatter:stamp}:{})},
       localization:intraday?{timeFormatter:stamp}:{},
       rightPriceScale:{borderVisible:false},crosshair:{mode:0}})
     if(shared){
       const lines=shared.series.map(({points},i)=>{
-        const series=chart.addSeries(LineSeries,{color:colors[i],lineWidth:2,priceLineVisible:false,
+        const series=chart.addSeries(LineSeries,{color:palette[i],lineWidth:2,priceLineVisible:false,
           pointMarkersVisible:endpoints||range==="1W",pointMarkersRadius:3,
           priceFormat:{type:"custom",formatter:n=>fmt(n)+"%"}})
         series.setData(points)
@@ -98,10 +100,10 @@ function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
       chart.subscribeCrosshairMove(e=>set(e.time?stamp(e.time)+"  "+lines.map((l,i)=>shared.series[i].symbol+" "+(e.seriesData.has(l)?pct(e.seriesData.get(l).value):"—")).join("  "):""))
       chart.timeScale().fitContent()
     }else{
-      const up="#38dfb5",down="#ff6278"
+      const up=light?"#008063":"#38dfb5",down=light?"#ca2b4a":"#ff6278"
       const last=bars.at(-1)[0],start=intraday?bars[0][0]:startOfRange(last,range)
       const hasVolume=bars.some(r=>r[5]>0)
-      const price=line?chart.addSeries(LineSeries,{color:colors[0],lineWidth:2,
+      const price=line?chart.addSeries(LineSeries,{color:palette[0],lineWidth:2,
         pointMarkersVisible:endpoints||range==="1W"||bars.length===1,pointMarkersRadius:3}):
         chart.addSeries(CandlestickSeries,{upColor:up,downColor:down,
           wickUpColor:up,wickDownColor:down,borderVisible:false})
@@ -112,7 +114,7 @@ function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
       price.setData(bars.map(([time,open,high,low,close])=>line?{time,value:close}:{time,open,high,low,close}))
       volume.setData(bars.filter(r=>r[5]!=null).map(([time,o,,,c,v])=>({time,value:v,color:(c>=o?up:down)+"66"})))
       const overlays=averages.filter(a=>average?.includes(a.days)&&bars.length>=a.days).map(({days,color})=>{
-        const series=chart.addSeries(LineSeries,{color,lineWidth:days===200?3:2,priceLineVisible:false,
+        const series=chart.addSeries(LineSeries,{color:light?({10:"#973ecb",20:"#b37c00",50:"#21862e",200:"#e22043"})[days]:color,lineWidth:days===200?3:2,priceLineVisible:false,
           pointMarkersVisible:bars.length===days,crosshairMarkerRadius:3})
         series.setData(movingAverage(bars,days))
         return {series,days}
@@ -139,12 +141,12 @@ function Plot({bars,range,comp,line=true,average,zone,endpoints=false}){
       if(bars)view.current={bars,range,window:chart.timeScale().getVisibleLogicalRange()}
       chart.remove()
     }
-  },[bars,range,shared,line,average,stamp,endpoints,intraday])
+  },[bars,range,shared,line,average,stamp,endpoints,intraday,light])
   if(comp&&!shared)return <p role="status">Fewer than two shared price points in this period. Try a longer range or a different listing.</p>
   return <>
     {shared&&<div className="compare-summary">
       <small>{stamp(shared.first)} – {stamp(shared.last)} · {intraday?"Change from first shared open":"Change between shared closes"}</small>
-      <div>{shared.series.map(({symbol,points},i)=><span key={symbol} style={{color:colors[i]}}>{symbol} <b>{pct(points.at(-1).value)}</b></span>)}</div>
+      <div>{shared.series.map(({symbol,points},i)=><span key={symbol} style={{color:palette[i]}}>{symbol} <b>{pct(points.at(-1).value)}</b></span>)}</div>
     </div>}
     <div className="readout">{label||(comp?"Hover for each listing’s change":(line?"Closing price":intraday?"OHLC":"Daily OHLC")+(bars?.some(r=>r[5]>0)?" · Volume":"")+" · Scroll to zoom, drag to pan")}</div>
     <div className="chart" ref={el} role="img" aria-label={comp?"Closing price comparison":line?"Closing price line chart":"Candlestick chart"}/>

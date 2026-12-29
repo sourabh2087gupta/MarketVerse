@@ -116,7 +116,7 @@ summary{cursor:pointer}
  .dashboard header .btn{padding:10px}.dashboard header span,kbd{display:none}
  .dashboard main{padding:17px 0}.dashboard nav a{font-size:13px;padding:8px 0 12px}
  section{padding:16px}.subhead{gap:6px}.readout{font-size:10px}.chart{height:300px}
- .ranges button{padding:7px 9px}.machine input{max-width:150px}.guide{flex-wrap:wrap;justify-content:end;gap:6px;padding:14px}.guide div{flex-basis:100%}
+ .ranges button{padding:7px 9px}.guide{flex-wrap:wrap;justify-content:end;gap:6px;padding:14px}.guide div{flex-basis:100%}
  .world{padding:8px}.planet{height:80vw}.planet strong{font-size:15px}
 }
 .globe-panel{text-align:center;min-width:0}

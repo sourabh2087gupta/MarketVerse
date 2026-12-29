@@ -52,7 +52,7 @@ try{
   await snap("phone")
   await p.emulateMedia({reducedMotion:"reduce"})
   await expect(v).toHaveJSProperty("paused",true)
-  await click("Skip intro")
+  await click("Enter Dashboard")
   await expect(v).toHaveJSProperty("paused",true)
   await p.emulateMedia({reducedMotion:"no-preference"})
   await moving("tidal-flow")

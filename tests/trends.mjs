@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {screen,groupListings} from "../src/trends.js"
+import {screen,groupListings,radarReport} from "../src/trends.js"
 import {averages,movingAverage} from "../src/priceHistory.js"
 assert.deepEqual(screen([],undefined,undefined),{matches:[],eligible:0,above:[0,0,0,0]})
 const date="2026-02-04"
@@ -35,3 +35,10 @@ for(const {days} of averages){
   assert.equal(movingAverage(bars,days).at(-1).value,215-(days-1)/2)
 }
 console.log("Trend filters, matching dates and all four SMA windows verified")
+
+const captured={prior:date,latest:"2026-02-05",rows:{A:[[98,100],[98,90]],"BSE:A":[[97,99],[98,101]]},
+  radar:{asOf:date,rows:{A:[.4,true],"BSE:A":[.8,true],C:[.9,false],D:[null,true]}}}
+const frozen=radarReport(captured,[{...dual,price:90},{...dual,symbol:"BSE:A"},{symbol:"C"},{symbol:"D"}])
+assert.deepEqual(Object.keys(frozen.rows),["A","D"])
+assert.deepEqual(frozen.rows.A,[[98,100],[98,90],[.4,null]])
+assert.equal(radarReport({...captured,prior:"2026-01-31"},stocks),null)
