@@ -21,47 +21,63 @@ function Meter({row}){
     <Disclaimer/>
   </section>
 }
-export function Share({stock:s,choose,status,watch,compare}){
-  const heading=<div className="symbol-group"><button onClick={choose} className="symbol">{s.symbol}<ChevronDown size={20}/></button><Pin symbol={s.symbol} watch={watch}/></div>
-  const {data,error}=useData(s.file)
-  const {data:next}=useData("next-india.json")
-  const position=next?.rows.findIndex(r=>r[0]===s.symbol)??-1
-  const [range,setRange]=useState("1D")
-  const quote=useQuote(s.symbol,!!status&&!s.archiveOnly)
-  const reports=useStatements(s.symbol,status?.statements)
-  const row=data?.forecasts.findLast(r=>r[0]===s.date)
+export function GlobalShare({status,compare,data,error,ticker,select}){
+  const symbols=Object.keys(data?.companies||{}).filter(k=>data.companies[k].chartFile).sort()
+  if(error||data&&!symbols.length)return <section>Global share data is unavailable. Try again later.</section>
+  if(!data)return <p>Loading US-listed shares…</p>
+  const symbol=symbols.includes(ticker)?ticker:symbols[0]
+  const company=data.companies[symbol]
+  const stock={...company,symbol,file:company.chartFile,currency:"USD"}
+  const picker=<select className="global-picker" aria-label="Global share" value={symbol} onChange={e=>select(e.target.value)}>
+    {symbols.map(k=><option key={k} value={k}>{k} · {data.companies[k].name}</option>)}
+  </select>
+  return <Share key={symbol} stock={stock} status={status} picker={picker}
+    compare={()=>compare({...stock,symbol:"US:"+symbol})}/>
+}
+
+export function Share({stock:s,choose,status,watch,compare,picker}){
+  const us=s.currency==="USD", unit=us?"$":"₹"
+  const symbol=us?"US:"+s.symbol:s.symbol
+  const heading=picker||<div className="symbol-group"><button onClick={choose} className="symbol">{s.symbol}<ChevronDown size={20}/></button><Pin symbol={s.symbol} watch={watch}/></div>
+  const {data,error}=useData(s.file,s.date)
   const bars=data?.bars
+  const date=bars?.at(-1)?.[0]
+  const market=us?"us":"india"
+  const asOf=[s.date,date,status?.daily?.[market]].filter(Boolean).sort().at(-1)
+  const {data:next,error:missing}=useData("next-"+market+".json",asOf)
+  const [range,setRange]=useState("1D")
+  const quote=useQuote(symbol,!!status&&!s.archiveOnly)
+  const reports=useStatements(symbol,status?.statements)
+  const row=data?.forecasts?.findLast(r=>r[0]===date)
+  const prediction=<ShareForecast stock={s} data={next} quote={quote} asOf={asOf} error={missing} unit={unit}/>
   if(!s.file)return <><section>{heading}
     <p>{s.name} · BSE {s.code} · {s.isin}</p>
     {status&&<Quote quote={quote}/>}
     <p>No matching trades were found in the saved exchange records. Charts and estimates need valid price history.</p>
   </section>
     {reports&&<div className="share company-grid"><Analysis stock={s} data={reports}/></div>}</>
-  if(error)return <ErrorBox/>
-  if(!data)return <div className="center">Loading prices…</div>
+  if(!bars?.length)return <section>{heading}{prediction}{error||data?<ErrorBox/>:<p>Loading prices…</p>}</section>
   const final=bars.at(-1)
   return <>
     <div className="share company-grid">
       <div className="stack company-main">
         <section className="quote-panel">
-          <div className="subhead">{heading}<small>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</small></div>
+          <div className="subhead">{heading}<small>{us?"US-listed · USD":<>{s.cap&&s.cap!==s.sector?s.cap+" · ":""}{s.sector} · {s.exchange||"NSE"} {s.series} {s.code}</>}</small></div>
           <p>{s.name}{s.archiveOnly?" · Historical prices only":s.exchange?" · Exchange prices"+(data.bars[0][0]<"2024-07-09"?" with earlier Yahoo Finance history":""):""}</p>
           <JumpLinks/>
-          <Quote quote={quote} enabled={!!status&&!s.archiveOnly} bars={bars}>
+          <Quote quote={quote} enabled={!!status&&!s.archiveOnly} bars={bars} unit={unit}>
             {bars.length>1&&<Ranges range={range} set={setRange}/>}
           </Quote>
+          {prediction}
           <small>Saved history · {day(bars[0][0])} – {day(final[0])}</small>
-          <PriceChart quote={quote} bars={bars} range={range} setRange={setRange} intraday={status?.intraday} symbol={s.symbol} compare={compare}/>
+          <PriceChart quote={quote} bars={bars} range={range} setRange={setRange} intraday={status?.intraday} symbol={symbol} unit={unit} compare={compare}/>
         </section>
-        <PriceHistory bars={bars}/>
+        <PriceHistory bars={bars} unit={unit}/>
       </div>
       <div className="stack company-side">
         <Analysis stock={s} bars={bars} data={reports}/>
-        {(data.pending?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
-        {position>=0&&next.asOf===s.date&&<section>
-          <ShareForecast stock={s} data={next} probability={next.rows[position][1]} enabled={!!status}/>
-          <Disclaimer/>
-        </section>}
+        {!us&&(data.pending||date<s.date?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
+        <Disclaimer/>
       </div>
     </div>
   </>

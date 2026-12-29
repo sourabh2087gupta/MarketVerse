@@ -1,4 +1,4 @@
-import {useQuotes,clockTime} from "./marketQuotes"
+import {clockTime} from "./marketQuotes"
 import {signal,scenario,confidence,signalStyles} from "./forecast.js"
 import {fmt,pct,tone,day} from "./common"
 
@@ -25,19 +25,22 @@ export function Nowcast({stock:s,data,quote:q,enabled}){
   </>
 }
 
-export function ShareForecast({data,stock,probability,enabled}){
-  const q=useQuotes([stock.symbol],enabled,15000,true)[stock.symbol]
-  const [down,warning]=data.details?.[stock.symbol]||[]
+export function ShareForecast({data,stock,asOf,quote:q,error,unit}){
+  const up=data?.rows.find(r=>r[0]===stock.symbol)?.[1]
+  const [down,warning]=data?.details?.[stock.symbol]||[]
   const next=scenario(data,stock,q)
-  return <>
-    <h3>Next session</h3>
-    <p>From the {day(data.asOf)} close to the following close</p>
-    <Direction up={probability} down={down}/>
-    {warning&&<p className="risk-flag">{warning} · Use extra caution</p>}
-    {next&&<><h4>Following session · Provisional</h4>
-      <p>If today closes at ₹{fmt(q.price)} · {clockTime(q)}</p>
-      <Direction {...next}/></>}
-    {!next&&q?.sessionOpen&&<small>Following session needs a recent quote matched to the saved close.</small>}
-    <p><a className="link" href="#next">See next-session estimates →</a></p>
-  </>
+  const message=error?"Forecast unavailable":!data?"Loading forecast…":data.asOf<asOf?"Waiting for updated estimates":
+    !Number.isFinite(up)||!Number.isFinite(down)?"No forecast for this close":null
+  return <div className="forecast-strip">
+    <div className="forecast-line">
+      <div><a className="link" href={unit==="$"?"#next/us":"#next"}>Next session ↗</a>
+        <small>{day(data?.asOf||asOf)} close · Model estimate</small></div>
+      {message?<small>{message}</small>:<Direction up={up} down={down}/>}
+    </div>
+    {!message&&warning&&<small className="risk-flag">{warning} · Use extra caution</small>}
+    {!message&&next&&<div className="forecast-line">
+      <div>Following session · Provisional<small>If today closes at {unit}{fmt(q.price)} · {clockTime(q)}</small></div>
+      <Direction {...next}/>
+    </div>}
+  </div>
 }

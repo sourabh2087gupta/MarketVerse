@@ -85,16 +85,16 @@ export function PriceChart({bars,range,compare,symbol,intraday,unit="₹",setRan
   </div>
 }
 
-export function PriceHistory({bars}){
+export function PriceHistory({bars,unit="₹"}){
   const {low,high,first,short,position}=priceRange(bars)
   const last=bars.at(-1)
   return <section id="history" tabIndex={-1} className="history-summary">
     <div className="subhead"><h3>{short?"Available range":"52-week range"}</h3>
       <small>{day(first)} – {day(last[0])}</small></div>
     <div className="extremes">
-      <span>Low <strong>₹{fmt(low[3])}</strong><small>{day(low[0])}</small></span>
-      <span>Close <strong>₹{fmt(last[4])}</strong></span>
-      <span>High <strong>₹{fmt(high[2])}</strong><small>{day(high[0])}</small></span>
+      <span>Low <strong>{unit}{fmt(low[3])}</strong><small>{day(low[0])}</small></span>
+      <span>Close <strong>{unit}{fmt(last[4])}</strong></span>
+      <span>High <strong>{unit}{fmt(high[2])}</strong><small>{day(high[0])}</small></span>
     </div>
     <div className="extent"><span style={{left:position+"%"}}/></div>
   </section>

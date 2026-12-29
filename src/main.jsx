@@ -4,6 +4,7 @@ import "@fontsource-variable/manrope/index.css"
 import "@fontsource-variable/space-grotesk/index.css"
 import "./style.css"
 import {api,staticSite} from "./endpoints"
+import Theme from "./Theme"
 import Intro from "./Intro"
 import {Backdrop} from "./Backdrop"
 import {useData,ErrorBox} from "./common"
@@ -22,10 +23,10 @@ class StartupBoundary extends Component{
 }
 
 function App(){
-  const {data:base,error}=useData("index.json")
-  const {data:more,error:extraError}=useData("listings.json")
-  const {data:catalog}=useData("benchmarks.json")
   const [status,setStatus]=useState(null)
+  const {data:base,error}=useData("index.json",status?.daily?.india)
+  const {data:more,error:extraError}=useData("listings.json",status?.daily?.india)
+  const {data:catalog}=useData("benchmarks.json")
   const data=useMemo(()=>base?{...base,
     world:base.world.filter(s=>s.symbol!=="^NSEI"),
     markets:catalog?.items||[],
@@ -96,7 +97,7 @@ function App(){
       <Intro enabled={!!status?.intraday} data={data} enter={path=>location.hash=path||"dashboard"}/>}
   </Backdrop>
 }
-createRoot(document.getElementById("root")).render(<StartupBoundary><App/></StartupBoundary>)
+createRoot(document.getElementById("root")).render(<StartupBoundary><Theme><App/></Theme></StartupBoundary>)
 if(import.meta.env.PROD&&"serviceWorker" in navigator){
   navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready).then(({active})=>{
     const warm=()=>active?.postMessage({assets:performance.getEntriesByType("resource").map(r=>r.name).filter(name=>name.startsWith(location.origin+"/assets/"))})

@@ -64,3 +64,14 @@
  #peers td small{max-width:105px}
  .company-grid .scroll td,.company-grid .scroll th{padding:9px 5px;font-size:12px}
 }
+
+.forecast-strip{background:var(--soft,#122638);border:1px solid var(--stroke);border-radius:12px;margin:12px 0;padding:12px 14px;font-size:14px}
+.forecast-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+.forecast-line small{display:block;margin-top:3px}
+.forecast-line+.forecast-line{border-top:1px solid var(--stroke);padding-top:9px;margin-top:9px}
+.forecast-line .direction{display:grid;align-items:center;width:auto;grid-template-columns:auto auto;gap:3px 18px}
+.forecast-line .direction .odds{grid-column:1/-1;width:100%;margin:0}
+.forecast-line .direction small{grid-column:1/-1;text-align:right}
+.forecast-line .direction .confidence{margin:0}
+.global-picker{border:1px solid var(--stroke);border-radius:10px;background:var(--panel);color:inherit;font:600 17px var(--display);max-width:100%;padding:9px 12px;text-overflow:ellipsis}
+@media(max-width:600px){.forecast-line .direction{width:100%;justify-content:space-between;gap:3px 6px;font-size:13px}.forecast-strip{padding:10px}}

@@ -1,4 +1,4 @@
-/* The intro retains its cinematic palette. The dashboard theme covers all eight views. */
+/* Shared appearance for the intro and all dashboard views. */
 .dashboard header .theme-switch{padding-inline:12px}
 .dashboard header .theme-switch svg{flex:none}
 .dashboard .guide{background:var(--panel);line-height:1.45}
@@ -23,9 +23,26 @@
 }
 .daylight{color-scheme:light}
 .daylight body{background:#edf4f7!important;color:#142d40!important}
-.daylight .ambient{background:linear-gradient(155deg,#dceff1 0,#f2f6fa 48%,#edf5f6)}
-.daylight .ocean:after{background:none}
-.daylight .ambient video{opacity:.053;mix-blend-mode:multiply}
+.daylight .ambient{background:linear-gradient(130deg,#e3fbf8,#d7eafb 56%,#e3f7fc)}
+.daylight .ambient video{filter:invert(1) hue-rotate(180deg) saturate(1.55);mix-blend-mode:multiply;opacity:.72}
+.daylight .ocean:after{background:linear-gradient(180deg,#f5fbff9e,#ffffff0a 30%,#eaf6fc42)}
+.daylight .horizon:after{background:linear-gradient(90deg,#f6fcffde 3%,#f0fbff8a 32%,transparent 73%)}
+.daylight .intro{--mint:#006c61;--red:#bd2042;--stroke:#bdd7df;color:#092d42}
+.daylight .intro:after{background:linear-gradient(0deg,#effaff 1%,transparent 29%),linear-gradient(90deg,#f2fbffb0,transparent 54%)}
+.daylight .intro>.art{mix-blend-mode:multiply}
+.daylight .intro .sky{filter:saturate(1.35) brightness(.83) drop-shadow(2px 9px 9px #0d546730)}
+.daylight .copy h1 span{background-image:linear-gradient(115deg,#025b67,#008769)}
+.daylight .intro :is(.copy p,.asof,.info,.ticker strong,.bubble small,.rail button:not(.active)){color:#284a5c;text-shadow:none}
+.daylight .intro :is(.ticker,.bubble,.intro-search,.theme-switch,.install-app,.install-help){background:#ffffffde;border-color:var(--stroke);box-shadow:0 8px 32px #31557216}
+.daylight .intro .primary{background:#006b60;color:white;box-shadow:0 10px 26px #0073592e}
+.daylight .intro .primary:hover{background:#005248}
+.intro .intro-search,.intro .theme-switch{padding:9px;border-radius:20px}
+.daylight .intro .intro-search{padding-inline:14px}
+@media(max-width:719px){
+  .daylight .horizon:after{background:linear-gradient(#f6fcff 1%,#effbffcb 35%,transparent 69%)}
+  .daylight .intro:after{background:linear-gradient(0deg,#effaff 5%,transparent 27%)}
+  .intro .theme-switch,.daylight .intro .intro-search{width:34px;height:34px;padding:6px}
+}
 .daylight .dashboard{
   --mint:#00755f;--red:#c42443;--panel:#fff;--muted:#486174;--stroke:#cbdce3;
   --soft:#edf4f7;--active:#d8f4ec;--text:#102e40
@@ -41,7 +58,7 @@
 .daylight .dashboard :is(.search,.btn,.install-app,.watch-bar .ranges,.radar-modes,.tr-tools label,.tr-pages button,.list-tools select,select,input,.watch-editor,.plot-type,.switcher,.watch-plus,.radar .row-actions button:last-child){background:#fff;border-color:var(--stroke)}
 .daylight .dashboard :is(.sizes button,.latestQuote,.tr-badge,.sessions thead th,.tr-list th,.ranks .scroll tr,.radar .scroll th,.company-grid .switcher,.company-grid .latestQuote,.period-returns button,.plot-type,.lookup,.world .previewing,.matches .selected,.matches button:hover,.world button:hover){background:var(--soft);color:#304f64}
 .daylight .dashboard :is(nav a,footer,main>p,.reason,.distribution,.company-links,.source a,.aspects li,.analysis>p,.company-grid .switcher button,.session-update,.risk,.rank-options label,.direction .confidence,.markets small,.index-stamp,.tr-period,.tr-pages,.tr-notes p,.market-key,.tracker small,.latestQuote strong.closed,.pin,.tr-list td:before,.ranks td,.scroll th,.ranks .scroll td:before,.radar .scroll td:before,.sessions th,.plot-tools button,.market-detail small,.world .flat){color:var(--muted)}
-.daylight .dashboard :is(.watch-plus,.watch-bar .add-share,.ranges .chosen,.sizes .active,.sizes button:hover,.switcher button[aria-pressed=true],.plot-type button[aria-pressed=true],.forecast-counts button[aria-pressed=true],.tr-badge.green,.world .chosen,.period-returns button[aria-pressed=true],.btn:hover,.ma-switches button[aria-pressed=true]){background:var(--active);color:var(--mint)}
+.daylight .dashboard :is(.watch-plus,.saved-heading .add-share,.ranges .chosen,.sizes .active,.sizes button:hover,.switcher button[aria-pressed=true],.plot-type button[aria-pressed=true],.forecast-counts button[aria-pressed=true],.tr-badge.green,.world .chosen,.period-returns button[aria-pressed=true],.btn:hover,.ma-switches button[aria-pressed=true]){background:var(--active);color:var(--mint)}
 .daylight .dashboard :is(.green,.lean-up,nav .current,nav a:hover,.tr-market:hover,.direction .rise,.markets button:hover .open){color:var(--mint)}
 .daylight .dashboard :is(.red,.lean-down,.direction .fall,.aspects>div+div h3){color:var(--red)}
 .daylight .dashboard .tr-badge.red{background:#ffecf0;color:var(--red)}
@@ -69,5 +86,19 @@
   .watch-heading .list-tools label{flex-basis:110px}
   .watch-heading .list-tools{flex-wrap:nowrap}
   .watch-heading .list-tools .btn{flex:none}
-  .watch-bar .ranges button,.watch-bar .add-share{padding-inline:6px;font-size:11px}
+  .watch-bar .ranges button,.saved-heading .add-share{padding-inline:6px;font-size:11px}
+}
+
+.daylight .intro .install-app,.daylight .install-help,.daylight .install-help p,.daylight .install-help small{color:#143d54}
+.daylight .install-help{background:#fff;--mint:#006858;--stroke:#c4dbe4}
+.daylight .intro .rail{padding:5px 9px;border-radius:15px;background:#f4fbffe0;backdrop-filter:blur(12px)}
+.daylight .intro .rail button{font-weight:700}
+.daylight .intro .info .breadth{background:#f8fdffdc;padding:6px 10px;border-radius:18px}
+.daylight .intro .bubble{background:#fff}
+.daylight .dashboard .watch-grid .listing .watch-signal{color:#205569}
+.daylight .dashboard .saved-heading .add-share{background:#007361;color:white;border-color:#007361}
+.daylight .dashboard .saved-heading .add-share:hover{background:#00594c}
+@media(max-width:719px){
+ .daylight .intro .rail{padding:2px 6px}
+ .daylight .intro .info .breadth{padding:4px 6px}
 }

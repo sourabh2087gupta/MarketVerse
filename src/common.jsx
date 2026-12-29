@@ -36,15 +36,16 @@ export function load(file){
   }).catch(e=>{cache.delete(file);throw e}))
   return cache.get(file)
 }
+const dataDate=d=>d.bars?.at(-1)?.[0]||d.asOf||d.latest
 export function useData(file,minimumDate){
   const [state,set]=useState({})
   useEffect(()=>{
     if(!file)return
     let live=true
     load(file).then(async data=>{
-      if(live&&minimumDate&&data.asOf<minimumDate){
-        const fresh=await readMarketData(file,true)
-        if(fresh.asOf>=minimumDate){
+      if(live&&minimumDate&&dataDate(data)<minimumDate){
+        const fresh=await readMarketData(file,true).catch(()=>null)
+        if(live&&fresh&&dataDate(fresh)>=minimumDate){
           data=fresh
           cache.set(file,Promise.resolve(fresh))
         }

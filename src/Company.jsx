@@ -43,7 +43,7 @@ export function Analysis({stock,bars,data}){
   const [prices,select]=useState(false)
   const company=data&&companyNotes(data.annual,stock.sector==="Financial Services",data.currency)
   const showing=!!company&&!prices
-  const notes=showing?company:bars?.length?priceNotes(bars):null
+  const notes=showing?company:bars?.length?priceNotes(bars,stock.currency):null
   return <section className="analysis" id="analysis" tabIndex={-1}>
     <div className="subhead">
       <h2>Analysis</h2>

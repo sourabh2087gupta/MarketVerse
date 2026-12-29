@@ -11,11 +11,11 @@ const titles={Momentum:"Volume and momentum model",Diversified:"Momentum and tre
 const labels=["All","Up","Slightly bullish","Slightly bearish","Down","Balanced","Unavailable"]
 const perPage=10
 
-export default function Ranking({stocks,open,enabled}){
+export default function Ranking({stocks,open,enabled,initialRegion="india",daily}){
   const [direction,pick]=useState("All"),[quiet,hide]=useState(false)
   const [sort,order]=useState("size"),[cap,restrict]=useState("")
-  const [region,setRegion]=useState("india"),[filter,choose]=useState(""),[query,search]=useState(""),[page,go]=useState(0)
-  const {data,error}=useData("next-"+region+".json")
+  const [region,setRegion]=useState(initialRegion),[filter,choose]=useState(""),[query,search]=useState(""),[page,go]=useState(0)
+  const {data,error}=useData("next-"+region+".json",daily?.[region])
   const directory=useMemo(()=>new Map(stocks.map(s=>[s.symbol,s])),[stocks])
   const us=region==="us"
   function reset(){pick("All");hide(false);search("");choose("");restrict("");order("size");go(0)}

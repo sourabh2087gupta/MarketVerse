@@ -83,7 +83,7 @@ export function companyNotes(annual,financial=false,currency="INR"){
   return pros.length||cons.length?{pros,cons,first:before.date,last:after.date}:null
 }
 
-export function priceNotes(bars){
+export function priceNotes(bars,currency="INR"){
   const {pros,cons,first,n}=observations(bars)
   const last=bars.at(-1)
   function explain({date,value}){
@@ -93,7 +93,7 @@ export function priceNotes(bars){
   }
   function sentences(rows){
     return rows.map(r=>r.label==="Vs. 50-session average"?
-      "The share closed "+percent(r.value)+(r.value>0?" above":" below")+" its 50-session average of "+rupees(bars.slice(-50).reduce((sum,b)=>sum+b[4],0)/50)+".":explain(r))
+      "The share closed "+percent(r.value)+(r.value>0?" above":" below")+" its 50-session average of "+money(bars.slice(-50).reduce((sum,b)=>sum+b[4],0)/50,currency)+".":explain(r))
   }
   return {pros:sentences(pros),cons:sentences(cons),first,last:last[0]}
 }

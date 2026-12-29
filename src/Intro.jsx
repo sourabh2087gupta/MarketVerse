@@ -1,3 +1,4 @@
+import {ThemeSwitch} from "./Theme"
 import {lazy,Suspense,useRef,useState,useEffect,useMemo} from "react"
 import {ArrowRight,Mouse,Globe2,ChevronDown,ChevronUp,MoveUpRight,MoveDownRight,Search} from "lucide-react"
 import {gsap} from "gsap"
@@ -77,6 +78,7 @@ export default function Intro({data,enter,enabled}){
     </div>
     <header className="top intro-ui"><Logo onClick={()=>setGlobal(false)}/>
       <div className="intro-right"><span className="asof"><span className="dot"/>{received?received+"/"+stocks.length+" quotes · May be delayed":"Saved closes · "+day(data.asOf)}</span>
+      <ThemeSwitch/>
       <button className="intro-search" onClick={()=>enter("dashboard/search")}><Search size={16}/>Search shares</button>
       </div>
     </header>

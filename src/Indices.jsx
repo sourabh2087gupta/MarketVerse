@@ -7,8 +7,8 @@ import {priceRange,startOfRange} from "./priceHistory"
 import "./indices.css"
 import {marked,marketState,useQuotes,clockTime} from "./marketQuotes"
 
-export function Indices({markets,open,intraday}){
-  const [region,filter]=useState("Highlights"),[expanded,show]=useState(false)
+export function Indices({markets,open,intraday,region,filter}){
+  const [expanded,show]=useState(false)
   const items=markets.filter(s=>["India","Global"].includes(s.region)&&(region==="Highlights"||s.region===region))
   const visible=items.slice(0,expanded?items.length:5)
   const quotes=useQuotes(visible.map(s=>s.symbol),intraday)
@@ -16,7 +16,7 @@ export function Indices({markets,open,intraday}){
     <div className="subhead">
       <h2>Indices</h2>
       <div className="sizes">{["Highlights","India","Global"].map(r=><button key={r} aria-pressed={r===region}
-        className={r===region?"active":""} onClick={()=>{filter(r);show(r!=="Highlights")}}>{r}</button>)}</div>
+        className={r===region?"active":""} onClick={()=>{filter(r);show(r!=="Highlights"&&!matchMedia("(max-width:780px)").matches)}}>{r}</button>)}</div>
       {items.length>5&&<button className="all-markets" onClick={()=>show(!expanded)} aria-expanded={expanded}>
         {expanded?<>Show less <ChevronUp size={15}/></>:<>View all {items.length} <ChevronDown size={15}/></>}</button>}
     </div>
