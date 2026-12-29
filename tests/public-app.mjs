@@ -18,6 +18,17 @@ const url=server?await new Promise((resolve,reject)=>{
 if(!url)throw Error("Pass a bundle path or set BASE_URL")
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||"chrome",args:["--enable-unsafe-swiftshader"]})
 try{
+  if(server){
+    const boot=await browser.newPage({serviceWorkers:"block",reducedMotion:"reduce"})
+    let attempts=0
+    await boot.route("**/data/index.json",route=>++attempts===1?
+      route.fulfill({status:200,contentType:"text/html",body:"<h1>Waking service</h1>"}):route.continue())
+    await boot.goto(url+"#dashboard",{waitUntil:"domcontentloaded"})
+    await boot.waitForSelector(".chart canvas",{timeout:30000})
+    expect(attempts).toBe(2)
+    console.log("Recovered from host waiting page during startup")
+    await boot.close()
+  }
   for(const [width,height,device] of [[390,844,"iPhone"],[360,800,"Android"],[1366,820,"Laptop"],[320,640,"Android"],[844,390,"iPhone"]]){
     const mobile=device!=="Laptop"
     const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:"reduce",
@@ -126,6 +137,10 @@ try{
       await page.context().setOffline(true)
       await page.reload({waitUntil:"domcontentloaded"})
       await expect(page.locator("h1")).toContainText("offline")
+      await page.context().setOffline(false)
+      await page.waitForSelector(".watch-grid",{timeout:35000})
+      await expect(saved).toContainText("RELIANCE")
+      console.log("Reconnected automatically with saved watchlist")
     }
     await page.close()
   }

@@ -9,22 +9,28 @@ export const webgl=()=>{try{return Boolean(document.createElement("canvas").getC
 const cache=new Map()
 async function readMarketData(file){
   for(let attempt=0;attempt<3;attempt++){
+    const ctrl=new AbortController()
+    const timer=setTimeout(()=>ctrl.abort(),15000)
     try{
-      const res=await fetch("./data/"+encodeURIComponent(file),{cache:"no-cache"})
-      if(res.status<500&&res.status!==429)return res
-    }catch{/* Retry a disconnected or waking server. */}
-    await new Promise(done=>setTimeout(done,1000*(attempt+1)))
+      const res=await fetch("./data/"+encodeURIComponent(file),{cache:attempt?"reload":"no-cache",signal:ctrl.signal})
+      if(res.ok){
+        const data=await res.json()
+        if(file==="index.json"&&(!data?.stocks?.length||!Array.isArray(data.world)))throw Error(file)
+        if(file==="listings.json"&&!Array.isArray(data?.stocks))throw Error(file)
+        return data
+      }
+      if(res.status<500&&res.status!==429)break
+    }catch{/* An interrupted download or host waiting page can also arrive with HTTP 200. */}
+    finally{clearTimeout(timer)}
+    if(attempt<2)await new Promise(done=>setTimeout(done,1000*(attempt+1)))
   }
   throw Error(file)
 }
 export function load(file){
-  if(!cache.has(file))cache.set(file,readMarketData(file).then(r=>{
-    if(!r.ok)throw Error(file)
-    return r.json().then(data=>{
+  if(!cache.has(file))cache.set(file,readMarketData(file).then(data=>{
       if(/^(BSE|SME)-/.test(file)&&data.bars&&data.featureVersion!==2)
         return {...data,forecasts:[],archive:{},pending:true}
       return data
-    })
   }).catch(e=>{cache.delete(file);throw e}))
   return cache.get(file)
 }
