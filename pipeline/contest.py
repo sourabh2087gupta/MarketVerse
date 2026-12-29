@@ -4,8 +4,8 @@ import numpy as np
 from lightgbm import LGBMClassifier
 
 GRID=np.array([-.2,-.1,-.05,-.03,-.02,-.01,0,.01,.02,.03,.05,.1,.2])
-CANDIDATES=("Linear","Boosted","Candle","Randomized","Blend","Pressure","Ensemble")
-VERSION=4
+CANDIDATES=("Linear","Boosted","Candle","Randomized","Blend","Pressure","Ensemble","Momentum","Diversified")
+VERSION=5
 
 
 def signals(c,v,prices,r):
@@ -49,6 +49,10 @@ def predict_fit(name,x,y,scenario=False):
         cols=[*range(16),-1] if scenario else slice(0,16)
         predict=direction_model(x[:,cols],y)
         return lambda z:predict(z[:,cols])
+    if name=="Diversified":
+        a=predict_fit("Momentum",x,y,scenario)
+        b=predict_fit("Blend",x,y,scenario)
+        return lambda z:(a(z)+b(z))*.5
     if name=="Ensemble":
         a=predict_fit("Pressure",x,y,scenario)
         b=predict_fit("Candle",x,y,scenario)
@@ -57,12 +61,13 @@ def predict_fit(name,x,y,scenario=False):
         a=predict_fit("Candle",x,y,scenario)
         b=predict_fit("Randomized",x,y,scenario)
         return lambda z:(a(z)+b(z))*.5
-    if name not in ("Randomized","Candle","Pressure"):
+    if name not in ("Randomized","Candle","Pressure","Momentum"):
         raise ValueError("Unknown direction model")
-    cols=slice(None) if name=="Pressure" else ([*range(33),-1] if scenario else slice(0,33))
+    width=47 if name=="Pressure" else 33
+    cols=slice(None) if name=="Momentum" else ([*range(width),-1] if scenario else slice(0,width))
     x=x[:,cols]
     random=name=="Randomized"
-    tree=LGBMClassifier(n_estimators=80 if random else 65,learning_rate=.055,
+    tree=LGBMClassifier(n_estimators=100 if name=="Momentum" else 80 if random else 65,learning_rate=.055,
         num_leaves=16,min_child_samples=max(80,len(x)//1000),max_bin=63,
         extra_trees=random,colsample_bytree=.8,reg_lambda=14,verbosity=-1,
         n_jobs=2,random_state=27,force_col_wise=True)
@@ -117,7 +122,9 @@ def metrics(y,prob):
     direction=prob[:,[0,2]]
     shown=direction.max(axis=1)>=.55
     correct=(np.where(up>prob[:,0],1,-1)==np.sign(y))
+    high=direction.max(axis=1)>=.70
     return dict(n=len(y),accuracy=float(np.mean((up>=.5)==actual)),
+                highCount=int(high.sum()),highAccuracy=float(correct[high].mean()) if high.any() else None,
                 brier=float(np.mean((up-actual)**2)),
                 threeWay=float(np.mean(prob.argmax(axis=1)==np.sign(y)+1)),
                 coverage=float(shown.mean()),called=float(correct[shown].mean()) if shown.any() else None,
@@ -133,6 +140,8 @@ def compare(panel,start,stop,names=CANDIDATES):
             scores[name]=(scores["Candle"]+scores["Randomized"])*.5
         elif name=="Ensemble" and "Pressure" in scores and "Candle" in scores:
             scores[name]=(scores["Pressure"]+scores["Candle"])*.5
+        elif name=="Diversified" and "Momentum" in scores and "Blend" in scores:
+            scores[name]=(scores["Momentum"]+scores["Blend"])*.5
         else:
             predict=panel.fit(name,train)
             scores[name]=interpolate(predict,values) if panel.scenario else predict(values)

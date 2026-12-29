@@ -41,7 +41,14 @@ def examples(df,days):
         r.shift(1), r.shift(2), (r<0).rolling(10).sum(),*signals(c,v,prices,r),
         c/c.rolling(60).max().where(full,c.rolling(20).max())-1,
         c/c.rolling(60).min().where(full,c.rolling(20).min())-1,
-        *pressure(c,v,prices,r),full.astype(float))])
+        *pressure(c,v,prices,r),full.astype(float),
+        r/r.rolling(20).std().clip(lower=.001),
+        (c/c.shift(5)-1)/r.rolling(20).std().clip(lower=.001),
+        (r*v).rolling(5).sum()/v.rolling(5).sum(),
+        (r*v).rolling(20).sum()/v.rolling(20).sum(),
+        r.abs().rolling(5).mean()/r.abs().rolling(20).mean().clip(lower=.001),
+        np.log1p(v/v.shift(1)),(r>0).rolling(3).sum(),(r<0).rolling(3).sum(),
+        (r==0).rolling(5).sum(),r.rolling(20).max(),r.rolling(20).min())])
     future=r.shift(-1).to_numpy()[i,j]
     future[(v.shift(-1).to_numpy()[i,j]<=0)|~np.isfinite(future)]=np.nan
     return i,c.columns.to_numpy()[j],x.astype("float32"),future
@@ -86,7 +93,7 @@ def scenario_linear(x,y):
 def warning(x):
     if x[33] and x[0]<0:
         return "Single-price decline"
-    if not x[-1]:
+    if not x[46]:
         return "Limited consecutive history"
     if x[10]>=3:
         return "Repeated moves near 5%"

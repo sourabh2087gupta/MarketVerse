@@ -2,6 +2,7 @@
 import gzip
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from collections import defaultdict
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -11,6 +12,10 @@ def build(root):
     output=root/"output"
     site=root/"site"
     site.mkdir(exist_ok=True)
+    web=root/"web"
+    if web.is_dir():
+        shutil.copytree(web,site,dirs_exist_ok=True)
+        (site/"data").mkdir(exist_ok=True)
     status=json.loads((output/"status.json").read_bytes())
     changes=defaultdict(list)
     forecasts={}
@@ -26,11 +31,32 @@ def build(root):
                 forecasts=json.loads(raw)
             else:
                 z.writestr(path.stem,raw)
+                if web.is_dir() and path.stem in {
+                    "index.json","listings.json","benchmarks.json","next-india.json","next-us.json",
+                    "radar-india.json","radar-us.json","tracker-india.json","tracker-us.json"
+                }:
+                    (site/"data"/path.stem).write_bytes(raw)
         for name in changes.keys()|forecasts.keys():
             z.writestr("charts/"+name,json.dumps(dict(extra=changes[name],forecasts=forecasts.get(name,[])),allow_nan=False))
     sha=hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.replace(site/(sha+".zip"))
     (site/"manifest.json").write_text(json.dumps(dict(status,sha256=sha)))
+    if web.is_dir():
+        # Serve the default chart without a round trip to the quote server.
+        chart=json.loads(gzip.decompress((root/"reliance-base.gz").read_bytes()))
+        bars=chart["bars"]
+        for row in changes["RELIANCE.json"]:
+            if row[0]>bars[-1][0]:
+                bars.append(row)
+        date=bars[-1][0]
+        chart.update(date=date,featureVersion=2,forecasts=[
+            r for r in forecasts.get("RELIANCE.json",[]) if r[0]==date])
+        (site/"data/RELIANCE.json").write_text(json.dumps(chart,separators=(",",":")))
+        html=(web/"index.html").read_text(encoding="utf-8")
+        version=hashlib.sha256(html.encode()+sha.encode()).hexdigest()[:20]
+        tag=f'<meta name="marketverse-release" content="{version}">'
+        (site/"index.html").write_text(html.replace("</head>",tag+"</head>"),encoding="utf-8")
+        (site/"release.json").write_text(json.dumps(dict(version=version,daily=status)))
 
 
 if __name__=="__main__":
