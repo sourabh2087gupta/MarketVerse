@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import {dataPath} from "./endpoints"
 
 export const fmt=(n, digits=2)=>n?.toLocaleString("en-IN",{minimumFractionDigits:digits,maximumFractionDigits:digits})
 export const pct=n=>(n>0?"+":"")+fmt(n)+"%"
@@ -12,7 +13,7 @@ async function readMarketData(file){
     const ctrl=new AbortController()
     const timer=setTimeout(()=>ctrl.abort(),15000)
     try{
-      const res=await fetch("./data/"+encodeURIComponent(file),{cache:attempt?"reload":"no-cache",signal:ctrl.signal})
+      const res=await fetch(dataPath(file),{cache:attempt?"reload":"no-cache",signal:ctrl.signal})
       if(res.ok){
         const data=await res.json()
         if(file==="index.json"&&(!data?.stocks?.length||!Array.isArray(data.world)))throw Error(file)

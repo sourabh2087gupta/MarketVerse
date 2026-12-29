@@ -13,12 +13,17 @@ export function landscape(stocks,w,h,global){
     const lift=Math.exp(-((q-.57)**2)*13)
     const x=w*(mobile?.055+q*.88:.385+q*.59)
     const center=h*((mobile?.704:.631)-(mobile?.06:.20)*lift+(rand()-.5)*(mobile?.065:.146)+(.8-depth)*.12)
-    const height=h*(mobile?.157:.305)*(.12+.88*Math.sqrt(Math.abs(stock.move)/max))*(.75+depth*.26)
-    const y=Math.min(h*.795-height*.86,center)
-    const width=Math.min(w*(global?.032:mobile?.026:.017),height*.40)*(depth*.72+.28)
-    return {x,y,height,width,depth,stock,green:stock.move>=0,angle:rand()*.55+.25}
+    return resizeTower({x,center,depth,angle:rand()*.55+.25},stock,w,h,global,max)
   })
   return towers.sort((a,b)=>a.depth-b.depth||a.y-b.y)
+}
+
+export function resizeTower(layout,stock,w,h,global,max){
+  const {center,depth}=layout, mobile=w<720
+  const height=h*(mobile?.157:.305)*(.12+.88*Math.sqrt(Math.abs(stock.move)/max))*(.75+depth*.26)
+  const y=Math.min(h*.795-height*.86,center)
+  const width=Math.min(w*(global?.032:mobile?.026:.017),height*.40)*(depth*.72+.28)
+  return {...layout,y,height,width,stock,green:stock.move>=0}
 }
 
 function surface(canvas,w,h){

@@ -7,7 +7,7 @@ import {caps,orderRows,signal,signalStyles} from "./forecast.js"
 import {Direction,Nowcast} from "./Forecast.jsx"
 import {marketState,useQuotes} from "./marketQuotes"
 
-const titles={Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
+const titles={Momentum:"Volume and momentum model",Diversified:"Momentum and tree ensemble",Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
 const labels=["All","Up","Slightly bullish","Slightly bearish","Down","Balanced","Unavailable"]
 const perPage=10
 

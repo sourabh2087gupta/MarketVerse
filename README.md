@@ -2,7 +2,7 @@
 
 A local research dashboard covering NSE and BSE equities, both SME platforms, a sample of US-listed shares and 17 stock indices, plus WTI crude and USD/INR. It includes daily adjusted candles and volume, a historical five-session direction model, a sector map, a globe, and comparisons for two to five shares.
 
-[Open MarketVerse](https://marketverse-phone.onrender.com/#dashboard) · [Forecast Tracker](https://marketverse-phone.onrender.com/#tracker) · [Daily refresh status](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml)
+[Open MarketVerse](https://marketverse-daily-2087.onrender.com/#dashboard) · [Forecast Tracker](https://marketverse-daily-2087.onrender.com/#tracker) · [Daily refresh status](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml)
 
 ## Branches and releases
 
@@ -33,6 +33,12 @@ pnpm build
 python serve.py
 ```
 
+## Public releases
+
+Build the same source for both hosts. Run `node tools/phone-ui.mjs <phone-bundle>` for the quote service and `node tools/static-ui.mjs <daily-checkout>` for the marketverse-daily branch. Keep its public RELIANCE baseline in `reliance-base.gz` and the generated assets in `web/`. The public build script combines these with completed daily sessions at deploy time. Publish only the generated site directory. Keep live API responses out of the service worker cache.
+
+The intro checks candle prices every minute and prioritizes a selected share every 15 seconds. The tooltip identifies saved closes and timestamps received quotes in IST. Provider quotes may be delayed. The next-session evaluation compares nine candidates including momentum features and a diversified blend. Model selection uses earlier validation sessions and reserves the last 90 sessions for testing.
+
 ## Open the app
 
 In the VS Code PowerShell terminal run `python serve.py` or double-click **Start MarketVerse.cmd** on Windows. The prebuilt app runs without pnpm. Keep its window open. The launcher uses Python to serve the existing production build on this computer. Closing the window stops it. When the build is missing, the launcher first tries `pnpm build`.
@@ -59,7 +65,7 @@ In the VS Code PowerShell terminal run `python serve.py` or double-click **Start
 
 ### Public web app
 
-Open [MarketVerse](https://marketverse-phone.onrender.com/) directly without signing in. Select **Install app** for Android and desktop installation options. On iPhone or iPad, use **Share → Add to Home Screen** in Safari. The standalone app opens the dashboard. It needs internet access for data. Watchlists and logo choices stay in the current browser or app. The hosted version runs independently of the PC. A sleeping free service can take time to wake. Open a share to see the latest available quote in IST, daily range and percentage change from the provider’s previous close when available. Select **1D** for five-minute bars. Both check once a minute while visible and can be delayed or unavailable. Daily charts, rankings and estimates are dated snapshots. A new quote does not retrain the model.
+Open [MarketVerse](https://marketverse-daily-2087.onrender.com/) directly without signing in. Select **Install app** for Android and desktop installation options. On iPhone or iPad, use **Share → Add to Home Screen** in Safari. The standalone app opens the dashboard. It needs internet access for data. Watchlists and logo choices stay in the current browser or app. The hosted version runs independently of the PC. The new static address serves the app, daily summaries, default chart and both trackers independently of the quote service. Quotes, other full histories and intraday charts can take longer to connect. The [original address](https://marketverse-phone.onrender.com/) still works and keeps its own watchlists. For fast launches on a new phone, install from the static address. Existing watchlists stay with the browser and origin that created them. Open a share to see the latest available quote in IST, daily range and percentage change from the provider’s previous close when available. Select **1D** for five-minute bars. Both check once a minute while visible and can be delayed or unavailable. Daily charts, rankings and estimates are dated snapshots. A new quote does not retrain the model.
 
 The deployment uses a separate branch with encrypted files. Keep `SNAPSHOT_KEY` outside Git. It protects the archive in the repository. The deployed charts, prices and estimates are available to any visitor. The build runs `pip install -r requirements.txt && python phone_release.py unpack`. Start with `gunicorn --chdir app --workers 1 --threads 6 --timeout 60 --bind 0.0.0.0:$PORT 'hosted:create_app()'`. The health check path is `/health`.
 
@@ -117,7 +123,7 @@ After the first setup, run `pnpm dev` for frontend development or `pnpm build` t
 - `--offline` rebuilds from local raw responses in `.cache`. Raw histories are cached for 30 minutes. The first online run needs access to NSE and Yahoo.
 - The default pipeline includes EQ, BE and BZ from EQUITY_L.csv plus both SME directories and BSE equities. `--nifty-only` builds a smaller index. The skyline always uses the Nifty 50. Group filters use Nifty 100, Midcap 150, Smallcap 250 and Microcap 250 memberships. Other NSE contains shares outside those lists. The sector map only shows stocks with a close on the most recent Nifty date.
 - The search directory includes shares even when pricing is missing. Missing charts are marked unavailable. Each share shows its own last close date. The next-session model needs at least 21 consecutive valid sessions.
-- The [public web app](https://marketverse-phone.onrender.com/) and installed PWA share one deployment. [GitHub Actions](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml) checks on weekdays at 12:37, 13:33 and 22:37 UTC, with a 02:17 UTC follow-up Tuesday through Saturday. The schedule and manual runs work independently of the PC. Timing depends on runner availability, provider access and included plan quotas.
+- The [public web app](https://marketverse-daily-2087.onrender.com/) and its installed PWA use the same frontend. The original address also caches the app shell and dated snapshots after an online visit. [GitHub Actions](https://github.com/sourabh2087gupta/MarketVerse/actions/workflows/refresh.yml) checks on weekdays at 12:37, 13:33 and 22:37 UTC, with a 02:17 UTC follow-up Tuesday through Saturday. The schedule and manual runs work independently of the PC. Timing depends on runner availability, provider access and included plan quotas.
 - The `marketverse-daily` branch contains a fixed roster and compact histories from `python -m pipeline.cloud_seed <bundle>/dist/data <daily-checkout>`. New Indian sessions require both exchange reports. New Indian prices use unadjusted trade files, so corporate actions can cause discontinuities. US bars and benchmarks come from Yahoo Finance. For each new session the job retrains the next-session and radar models. Indian five-session probabilities use logistic regression on a subsample of completed observations from the latest 420 sessions. Trading gaps and missing data can exclude a listing.
 - Render builds only the public changes with `tools/build_feed.py`. The website verifies each archive before applying chart updates. Check `/api/status` for the last successful dates, source retries and feed errors. The free web service can sleep. The next visit loads the latest available release. Refreshing the website also updates the installed PWA. For interface changes, run `node tools/phone-ui.mjs <phone-checkout>/public-app` and deploy the updated `marketverse-phone` branch. Never commit local keys or login files.
 - A local refresh also writes batched prices and features under `.cache/parts/` and queries it with DuckDB. The frontend loads one file per selected share. Reload after refreshing.

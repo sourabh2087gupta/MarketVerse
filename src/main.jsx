@@ -3,6 +3,7 @@ import {Component,useMemo,useState,lazy,Suspense,useEffect} from "react"
 import "@fontsource-variable/manrope/index.css"
 import "@fontsource-variable/space-grotesk/index.css"
 import "./style.css"
+import {api,staticSite} from "./endpoints"
 import Intro from "./Intro"
 import {Backdrop} from "./Backdrop"
 import {useData,ErrorBox} from "./common"
@@ -25,7 +26,7 @@ function App(){
   const {data:more,error:extraError}=useData("listings.json")
   const {data:catalog}=useData("benchmarks.json")
   const [status,setStatus]=useState(null)
-  const data=useMemo(()=>base&&(more||extraError)?{...base,
+  const data=useMemo(()=>base?{...base,
     world:base.world.filter(s=>s.symbol!=="^NSEI"),
     markets:catalog?.items||[],
     stocks:[...base.stocks,...(more?.stocks||[])],
@@ -34,11 +35,21 @@ function App(){
   useEffect(()=>{
     let version=document.querySelector('meta[name="marketverse-release"]')?.content
     let checking=false
+    async function connect(){
+      try{
+        const res=await fetch(api("status"),{cache:"no-store",signal:AbortSignal.timeout(45000)})
+        if(res.ok){
+          const live=await res.json()
+          setStatus(old=>({...old,intraday:live.intraday,statements:live.statements}))
+        }
+      }catch{/* Completed sessions remain available while quotes reconnect. */}
+    }
     async function check(){
       if(checking||document.hidden)return
       checking=true
       try{
-        const r=await fetch("./api/status",{cache:"no-store"})
+        if(staticSite)connect()
+        const r=await fetch(staticSite?"./release.json":api("status"),{cache:"no-store"})
         if(!r.ok||!r.headers.get("content-type")?.includes("json"))return
         const state=await r.json()
         if(version && state.version && state.version!==version&&!state.updating){
@@ -56,7 +67,7 @@ function App(){
           }
         }
         if(!version)version=state.version
-        setStatus(state)
+        setStatus(old=>staticSite?{...old,...state}:state)
       }catch{/* Keep the quote timer active during brief network failures. */}
       finally{checking=false}
     }
@@ -82,10 +93,15 @@ function App(){
   if(!data)return loading
   return <Backdrop dashboard={Boolean(route)}>
     {route?<Suspense fallback={loading}><Dashboard data={data} route={route} status={status}/></Suspense>:
-      <Intro enabled={!!status} data={data} enter={path=>location.hash=path||"dashboard"}/>}
+      <Intro enabled={!!status?.intraday} data={data} enter={path=>location.hash=path||"dashboard"}/>}
   </Backdrop>
 }
 createRoot(document.getElementById("root")).render(<StartupBoundary><App/></StartupBoundary>)
 if(import.meta.env.PROD&&"serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js").catch(()=>{/* Web access works without installation. */})
+  navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready).then(({active})=>{
+    const warm=()=>active?.postMessage({assets:performance.getEntriesByType("resource").map(r=>r.name).filter(name=>name.startsWith(location.origin+"/assets/"))})
+    warm()
+    window.addEventListener("load",warm,{once:true})
+    setTimeout(warm,3000)
+  }).catch(()=>{/* Web access works without installation. */})
 }

@@ -31,6 +31,8 @@ def create_app():
 
     @app.after_request
     def headers(response):
+        if request.path.startswith(("/data/","/api/")):
+            response.headers["Access-Control-Allow-Origin"]="https://marketverse-daily-2087.onrender.com"
         if request.path.startswith("/api/") or response.status_code>=400:
             response.headers["Cache-Control"]="no-store"
         elif request.path.startswith("/assets/"):

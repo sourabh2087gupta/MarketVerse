@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react"
 import {day} from "./common"
+import {api} from "./endpoints"
 
 // Bound background traffic so the selected share and its candles can load first.
 const pending=new Map(), cache=new Map(), queue=[]
@@ -10,7 +11,7 @@ function drain(){
     const {symbol,priority,resolve,reject}=queue.shift()
     const ctrl=new AbortController()
     const timeout=setTimeout(()=>ctrl.abort(),12000)
-    fetch("./api/quote?symbol="+encodeURIComponent(symbol)+(priority?"&session=1":""),{signal:ctrl.signal,cache:"no-store"})
+    fetch(api("quote?symbol=")+encodeURIComponent(symbol)+(priority?"&session=1":""),{signal:ctrl.signal,cache:"no-store"})
       .then(r=>{if(!r.ok)throw Error();return r.json()})
       .then(q=>{
         if(!(q.price>0)||!Number.isFinite(Date.parse(q.asOf)))throw Error()
@@ -48,12 +49,27 @@ export function useQuotes(symbols,enabled,interval=30000,priority=false){
     async function update(){
       if(document.hidden||disposed||busy)return
       busy=true
-      await Promise.all(JSON.parse(keys).map(async symbol=>{
-        let quote
-        try{quote=await requestQuote(symbol,priority)}
-        catch{quote={...cache.get(symbol)?.quote,stale:true,unavailable:true}}
-        if(!disposed)save(old=>({...old,[symbol]:quote}))
-      }))
+      const remaining=JSON.parse(keys)
+      let batch={},last=0
+      function flush(){
+        if(disposed||!Object.keys(batch).length)return
+        const changes=batch
+        batch={}
+        last=Date.now()
+        save(old=>({...old,...changes}))
+      }
+      async function worker(){
+        while(!disposed&&!document.hidden&&remaining.length){
+          const symbol=remaining.shift()
+          let quote
+          try{quote=await requestQuote(symbol,priority)}
+          catch{quote={...cache.get(symbol)?.quote,stale:true,unavailable:true}}
+          batch[symbol]=quote
+          if(Date.now()-last>400)flush()
+        }
+      }
+      await Promise.all([worker(),worker()])
+      flush()
       busy=false
     }
     const kickoff=setTimeout(update,priority?0:180)
@@ -73,8 +89,9 @@ export function clockTime(q){
   return new Date(q.asOf).toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST"
 }
 export function marked(s,q){
-  if(!q?.price||!q.previousClose||q.sessionDate<s.date)return {...s,stamp:"Saved · "+day(s.date)}
+  const previous=q?.previousClose||(q?.sessionDate>s.date?s.price:null)
+  if(!q?.price||!previous||!q.sessionDate||q.sessionDate<s.date)return {...s,stamp:"Saved · "+day(s.date)}
   const spark=q.spark?.length>1?q.spark:s.spark
-  return {...s,quote:q,price:q.price,move:100*(q.price/q.previousClose-1),spark,
+  return {...s,quote:q,price:q.price,move:100*(q.price/previous-1),spark,
     stamp:q.stale?"Last received · "+clockTime(q):q.sessionOpen?clockTime(q):day(q.sessionDate)}
 }

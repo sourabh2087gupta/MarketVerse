@@ -1,5 +1,6 @@
 import {createChart,CandlestickSeries,HistogramSeries,LineSeries} from "lightweight-charts"
 import {useEffect,useMemo,useRef,useState} from "react"
+import {api} from "./endpoints"
 import {fmt,pct,day} from "./common"
 import {periods,comparison,startOfRange,movingAverage,averages} from "./priceHistory"
 
@@ -31,7 +32,7 @@ function DayChart({bars,comp,line,symbols,intraday}){
       const timer=setTimeout(cancel,14000)
       try{
         const items=await Promise.all(JSON.parse(keys).map(async symbol=>{
-          const r=await fetch("./api/intraday?symbol="+encodeURIComponent(symbol),{signal:attempt.signal,cache:"no-store"})
+          const r=await fetch(api("intraday?symbol=")+encodeURIComponent(symbol),{signal:attempt.signal,cache:"no-store"})
           if(!r.ok)throw Error()
           return {...await r.json(),symbol}
         }))
@@ -44,7 +45,6 @@ function DayChart({bars,comp,line,symbols,intraday}){
     document.addEventListener("visibilitychange",refresh)
     return ()=>{controller.abort();clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}
   },[intraday,keys])
-  if(intraday&&!records)return <div className="day-loading" role="status">Loading intraday prices…</div>
   const daily=comp||[{bars,symbol:symbols[0]}]
   const session=records?.[0]
   const ready=intraday&&session?.zone&&records.every((r,i)=>r.date===session.date&&r.zone===session.zone&&
@@ -62,7 +62,7 @@ function DayChart({bars,comp,line,symbols,intraday}){
     return {symbol:s.symbol,bars:!comp&&!line?[[1,o,h,l,c,v]]:[[1,o,o,o,o,null],[2,c,c,c,c,null]]}
   })
   return <>
-    <div className="session-label">{day(date)} · Intraday prices unavailable · {comp||line?"Recorded open and close only":"Daily candle"}</div>
+    <div className="session-label">{day(date)} · {intraday&&!records?"Fetching intraday prices":"Intraday prices unavailable"} · {comp||line?"Recorded open and close only":"Daily candle"}</div>
     <Plot range="1D" endpoints comp={comp?endpoints:null} bars={comp?null:endpoints[0].bars} line={line}/>
   </>
 }

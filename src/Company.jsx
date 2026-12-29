@@ -3,13 +3,14 @@ import {ArrowUpRight,ChartNoAxesCombined,Check,Minus,Users} from "lucide-react"
 import {fmt,day,pct,tone,reduced} from "./common"
 import {companyNotes,priceNotes} from "./analysis"
 import "./company.css"
+import {api} from "./endpoints"
 
 export function useStatements(symbol,enabled){
   const [saved,set]=useState(null)
   useEffect(()=>{
     if(!enabled)return
     const controller=new AbortController()
-    fetch("./api/statements?symbol="+encodeURIComponent(symbol),{signal:controller.signal})
+    fetch(api("statements?symbol=")+encodeURIComponent(symbol),{signal:controller.signal})
       .then(r=>r.ok?r.json():null)
       .then(data=>{if(!controller.signal.aborted)set({symbol,data:data?.annual?data:null})})
       .catch(()=>{if(!controller.signal.aborted)set({symbol,data:null})})

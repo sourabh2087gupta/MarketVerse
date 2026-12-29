@@ -44,6 +44,17 @@ try{
     expect(response.status()).toBe(200)
     await page.waitForSelector(".intro-actions .install-app")
     const snap=where=>page.screenshot({path:".cache/public-"+where+"-"+width+".png"})
+    if(server&&width===1366){
+      await expect(page.locator(".asof")).toContainText("50/50",{timeout:20000})
+      for(let x=710;x<1180;x+=12){
+        await page.mouse.move(x,390)
+        if(await page.locator(".bubble").count())break
+      }
+      await expect(page.locator(".bubble")).toContainText("1,226.40")
+      await expect(page.locator(".bubble")).toContainText("12:29 IST")
+      await expect(page.locator(".bubble")).toContainText("-0.20%")
+      console.log("Verified intro candle price, direction and quote time")
+    }
     await snap("intro")
     await page.getByRole("button",{name:"Install app"}).click()
     await expect(page.locator(".install-help")).toContainText(device==="iPhone"?"Safari":device==="Android"?"Chrome":"Edge")
@@ -136,7 +147,7 @@ try{
       console.log("Installation checks",checks.installabilityErrors)
       await page.context().setOffline(true)
       await page.reload({waitUntil:"domcontentloaded"})
-      await expect(page.locator("h1")).toContainText("offline")
+      await expect(saved).toContainText("RELIANCE",{timeout:8000})
       await page.context().setOffline(false)
       await page.waitForSelector(".watch-grid",{timeout:35000})
       await expect(saved).toContainText("RELIANCE")
