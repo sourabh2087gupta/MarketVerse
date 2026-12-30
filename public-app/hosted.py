@@ -5,6 +5,7 @@ import serve
 import gzip
 import hashlib
 from daily_feed import DailyFeed
+from close_check import ClosingCheck
 from pipeline.benchmarks import MARKETS,intraday
 from pipeline.statements import statements
 
@@ -18,6 +19,7 @@ def create_app():
     daily=DailyFeed(serve.DATA)
     # Finish the first manifest check before serving a mix of old and new pages.
     daily.check(startup=True)
+    closes=ClosingCheck(daily)
 
     def revision(info):
         return version+"-"+info.get("sha256","base")
@@ -49,9 +51,17 @@ def create_app():
     @app.get("/api/status")
     def status():
         daily.check()
+        overlay=closes.check()
         info=daily.info
-        return dict(version=revision(info),intraday=True,statements=True,
+        return dict(version=revision(info),indiaClose=overlay[0] if overlay else info.get("india"),intraday=True,statements=True,
                     snapshot=not info,daily=info,feedFailed=daily.failed)
+
+    @app.get("/api/closing-report")
+    def closing_report():
+        overlay=closes.check()
+        if not overlay:
+            return "",204
+        return app.response_class(overlay[1],mimetype="application/json",headers={"Content-Encoding":"gzip"})
 
     @app.get("/api/<action>")
     def api(action):
