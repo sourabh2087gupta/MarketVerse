@@ -3,9 +3,9 @@ import {PriceChart,PriceHistory} from "./Session"
 import {Pin} from "./Watchlist"
 import Quote,{useQuote} from "./Quote"
 import {ShareForecast} from "./Forecast.jsx"
-import {useState,useEffect} from "react"
+import {useState,useEffect,useContext} from "react"
 import {ChevronDown,Plus,X,ArrowUpRight,ArrowDownRight} from "lucide-react"
-import {fmt,day,load,useData,ErrorBox,Disclaimer} from "./common"
+import {CloseReport,fmt,day,load,useData,ErrorBox,Disclaimer} from "./common"
 import {Chart,Ranges,colors} from "./Charts"
 
 function Meter({row}){
@@ -43,7 +43,8 @@ export function Share({stock:s,choose,status,watch,compare,picker}){
   const bars=data?.bars
   const date=bars?.at(-1)?.[0]
   const market=us?"us":"india"
-  const asOf=[s.date,date,status?.daily?.[market]].filter(Boolean).sort().at(-1)
+  const close=useContext(CloseReport)
+  const asOf=[s.date,date,status?.daily?.[market],!us&&close?.latest].filter(Boolean).sort().at(-1)
   const {data:next,error:missing}=useData("next-"+market+".json",asOf)
   const [range,setRange]=useState("1D")
   const quote=useQuote(symbol,!!status&&!s.archiveOnly)
@@ -76,7 +77,7 @@ export function Share({stock:s,choose,status,watch,compare,picker}){
       </div>
       <div className="stack company-side">
         <Analysis stock={s} bars={bars} data={reports}/>
-        {!us&&(data.pending||date<s.date?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
+        {!us&&(data.pending||date<asOf?<section>Refreshing exchange estimates…</section>:<Meter row={row}/>)}
         <Disclaimer/>
       </div>
     </div>

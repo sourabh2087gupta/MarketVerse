@@ -40,6 +40,18 @@ try{
     await expect(boot.locator(".tr-period")).toContainText("Latest close 29 Dec 2026 · Prior close 28 Dec 2026")
     await expect(boot.locator(".tr-list tbody")).toContainText("Correct")
     console.log("Tracker advanced both dates and graded the new close without a reload")
+    // An independent exchange check can arrive while training is queued.
+    const india=(await (await boot.request.get(url+"data/index.json")).json()).asOf
+    const tomorrow=new Date(Date.parse(india)+86400000).toISOString().slice(0,10)
+    await boot.route("**/api/status",r=>r.fulfill({json:{daily:{india},indiaClose:tomorrow}}))
+    await boot.route("**/api/closing-report",r=>r.fulfill({json:{
+      backup:true,prior:india,latest:tomorrow,indices:{},rows:{RELIANCE:[[1,2],[3,4],[.6,.3]]}
+    }}))
+    await boot.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await expect(boot.locator(".tr-period")).toContainText("closing files verified")
+    await boot.goto(url+"#next")
+    await expect(boot.locator(".forecast-overview")).toContainText("Updating next-session estimates")
+    console.log("Verified independent close update while model training is pending")
     await boot.close()
   }
   for(const [width,height,device] of [[390,844,"iPhone"],[360,800,"Android"],[1366,820,"Laptop"],[320,640,"Android"],[844,390,"iPhone"]]){

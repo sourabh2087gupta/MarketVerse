@@ -1,6 +1,6 @@
-import {useMemo,useState} from "react"
+import {useMemo,useState,useContext} from "react"
 import {ArrowUpRight,Search} from "lucide-react"
-import {day,fmt,pct,tone,useData,Disclaimer,Spark} from "./common"
+import {CloseReport,day,fmt,pct,tone,useData,Disclaimer,Spark} from "./common"
 
 import "./Ranking.css"
 import {caps,orderRows,signal,signalStyles} from "./forecast.js"
@@ -18,6 +18,8 @@ export default function Ranking({stocks,open,enabled,initialRegion="india",daily
   const {data,error}=useData("next-"+region+".json",daily?.[region])
   const directory=useMemo(()=>new Map(stocks.map(s=>[s.symbol,s])),[stocks])
   const us=region==="us"
+  const close=useContext(CloseReport)
+  const pending=!us&&close&&close.latest>data?.asOf
   function reset(){pick("All");hide(false);search("");choose("");restrict("");order("size");go(0)}
   const q=query.toUpperCase().trim()
   const candidates=useMemo(()=>orderRows(data?.rows.map(([symbol,p])=>{
@@ -42,7 +44,13 @@ export default function Ranking({stocks,open,enabled,initialRegion="india",daily
         <button key={key} className={key===region?"chosen":""} onClick={()=>{setRegion(key);reset()}}>{label}</button>)}</div>
     </div>
 
-    {error?<p>Next-session results are unavailable. Five-day results are still available on each Indian share page.</p>:!data?<p>Loading estimates…</p>:<>
+    {pending?<section className="forecast-overview" role="status">
+      <div><small>NSE and BSE · Latest close</small><h2>{day(close.latest)}</h2>
+        <p>Prior close {day(close.prior)}</p></div>
+      <div><h3>Updating next-session estimates</h3><p>The closing files are verified. New forecasts will appear here automatically.</p>
+      <a className="link" href="#tracker">Check the completed forecasts →</a></div>
+    </section>:error?<p>Next-session results are unavailable. Five-day results are still available on each Indian share page.</p>:!data?<p>Loading estimates…</p>:<>
+      {selected?.sessionOpen===false&&selected.sessionDate>data.asOf&&<p role="status">Quotes have reached {day(selected.sessionDate)}. Waiting for final market files. Estimates below use the {day(data.asOf)} close.</p>}
       <section className="forecast-overview">
         <div className="forecast-session">
           <small>{us?"US sample":"NSE and BSE"} · Last close</small>

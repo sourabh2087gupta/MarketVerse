@@ -1,6 +1,7 @@
-import { createContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
 import {dataPath} from "./endpoints"
 
+export const CloseReport=createContext(null)
 export const LightTheme=createContext(false)
 export const fmt=(n, digits=2)=>n?.toLocaleString("en-IN",{minimumFractionDigits:digits,maximumFractionDigits:digits})
 export const pct=n=>(n>0?"+":"")+fmt(n)+"%"
@@ -39,6 +40,7 @@ export function load(file){
 const dataDate=d=>d.bars?.at(-1)?.[0]||d.asOf||d.latest
 export function useData(file,minimumDate){
   const [state,set]=useState({})
+  const overlay=useContext(CloseReport)
   useEffect(()=>{
     if(!file)return
     let live=true
@@ -50,9 +52,9 @@ export function useData(file,minimumDate){
           cache.set(file,Promise.resolve(fresh))
         }
       }
-      if(live)set({file,data})
+      if(live)set(previous=>previous.file===file&&previous.data&&dataDate(previous.data)>dataDate(data)?previous:{file,data})
     }).catch(()=>live&&set({file,error:true}))
-    if(!/^tracker-(india|us)\.json$/.test(file))return ()=>{live=false}
+    if(!/^(tracker|next|radar)-(india|us)\.json$/.test(file))return ()=>{live=false}
     // Recheck the report even when a suspended PWA missed the release change.
     let checking=false
     async function sync(){
@@ -60,9 +62,13 @@ export function useData(file,minimumDate){
       checking=true
       try{
         const fresh=await readMarketData(file,true)
-        if(!live||!fresh.rows||!(fresh.prior<fresh.latest))return
+        if(!live||!fresh.rows||!dataDate(fresh)||(file.startsWith("tracker-")&&!(fresh.prior<fresh.latest)))return
         const old=await cache.get(file)?.catch(()=>null)
-        if(!live||old?.latest>fresh.latest)return
+        if(!live||old&&dataDate(old)>dataDate(fresh))return
+        if(old&&dataDate(old)===dataDate(fresh)){
+          set(previous=>previous.data===old?previous:{file,data:old})
+          return
+        }
         cache.set(file,Promise.resolve(fresh))
         set({file,data:fresh})
       }catch{/* Keep the dated report and retry automatically. */}
@@ -80,7 +86,10 @@ export function useData(file,minimumDate){
       window.removeEventListener("pageshow",sync)
     }
   },[file,minimumDate])
-  return state.file===file?state:{}
+  const current=state.file===file?state:{}
+  if(file==="tracker-india.json"&&overlay&&(!current.data||overlay.latest>current.data.latest))
+    return {file,data:overlay}
+  return current
 }
 export {default as Logo} from "./Brand"
 export function Spark({stock:s}){

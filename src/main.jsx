@@ -7,7 +7,7 @@ import {api,staticSite} from "./endpoints"
 import Theme from "./Theme"
 import Intro from "./Intro"
 import {Backdrop} from "./Backdrop"
-import {useData,ErrorBox} from "./common"
+import {useData,ErrorBox,CloseReport} from "./common"
 const Dashboard=lazy(()=>import("./Dashboard"))
 
 class StartupBoundary extends Component{
@@ -24,6 +24,7 @@ class StartupBoundary extends Component{
 
 function App(){
   const [status,setStatus]=useState(null)
+  const [overlay,setOverlay]=useState(null)
   const {data:base,error}=useData("index.json",status?.daily?.india)
   const {data:more,error:extraError}=useData("listings.json",status?.daily?.india)
   const {data:catalog}=useData("benchmarks.json")
@@ -36,11 +37,24 @@ function App(){
   useEffect(()=>{
     let version=document.querySelector('meta[name="marketverse-release"]')?.content
     let checking=false
+    let requested=""
+    async function checkClose(live){
+      const date=live.indiaClose
+      if(!date||date<=live.daily?.india||date<=requested)return
+      requested=date
+      try{
+        const r=await fetch(api("closing-report"),{cache:"no-store",signal:AbortSignal.timeout(20000)})
+        const report=await r.json()
+        if(!report.backup||report.latest!==date||!(report.prior<date)||!report.rows)throw Error("Incomplete close")
+        setOverlay(old=>old?.latest>date?old:report)
+      }catch{requested=""}
+    }
     async function connect(){
       try{
         const res=await fetch(api("status"),{cache:"no-store",signal:AbortSignal.timeout(45000)})
         if(res.ok){
           const live=await res.json()
+          checkClose(live)
           setStatus(old=>({...old,intraday:live.intraday,statements:live.statements}))
         }
       }catch{/* Completed sessions remain available while quotes reconnect. */}
@@ -50,9 +64,10 @@ function App(){
       checking=true
       try{
         if(staticSite)connect()
-        const r=await fetch(staticSite?"./release.json":api("status"),{cache:"no-store"})
+        const r=await fetch(staticSite?"./release.json":api("status"),{cache:"no-store",signal:AbortSignal.timeout(45000)})
         if(!r.ok||!r.headers.get("content-type")?.includes("json"))return
         const state=await r.json()
+        if(!staticSite)checkClose(state)
         if(version && state.version && state.version!==version&&!state.updating){
           // A cached launch page and a fresh status response must not cause a reload loop.
           const key="marketverse.lastRefresh"
@@ -75,8 +90,9 @@ function App(){
     check()
     const timer=setInterval(check,60000)
     document.addEventListener("visibilitychange",check)
+    window.addEventListener("pageshow",check)
     window.addEventListener("online",check)
-    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check)}
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check);window.removeEventListener("pageshow",check)}
   },[])
   const [route,set]=useState(location.hash.slice(1))
   useEffect(()=>{
@@ -92,10 +108,11 @@ function App(){
   const loading=<div className="center">{slow?<div>Connecting to MarketVerse… The free server may take a minute to start. <button className="btn" onClick={()=>location.reload()}>Retry</button></div>:"Loading MarketVerse…"}</div>
   if(error)return <ErrorBox/>
   if(!data)return loading
-  return <Backdrop dashboard={Boolean(route)}>
+  const newer=overlay?.latest>data.asOf?overlay:null
+  return <CloseReport.Provider value={newer}><Backdrop dashboard={Boolean(route)}>
     {route?<Suspense fallback={loading}><Dashboard data={data} route={route} status={status}/></Suspense>:
       <Intro enabled={!!status?.intraday} data={data} enter={path=>location.hash=path||"dashboard"}/>}
-  </Backdrop>
+  </Backdrop></CloseReport.Provider>
 }
 createRoot(document.getElementById("root")).render(<StartupBoundary><Theme><App/></Theme></StartupBoundary>)
 if(import.meta.env.PROD&&"serviceWorker" in navigator){

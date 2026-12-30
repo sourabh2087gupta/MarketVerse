@@ -55,3 +55,9 @@ export function radarReport(data,stocks){
   }
   return {...data,rows,isRadar:true,version:1,recordedAt:data.radar.recordedAt}
 }
+
+export function membershipChanges(report,stocks,matches){
+  const prior=new Set(stocks.filter(s=>Object.hasOwn(report.rows,s.symbol)).map(s=>s.isin||s.symbol))
+  const kept=matches.filter(group=>prior.has(group.id)).length
+  return {kept,added:matches.length-kept,removed:prior.size-kept}
+}

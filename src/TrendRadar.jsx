@@ -1,6 +1,6 @@
-import {useMemo,useState,useRef,useEffect} from "react"
+import {useMemo,useState,useRef,useEffect,useContext} from "react"
 import {ArrowUpRight,Search,CandlestickChart,X,ArrowDown,ArrowUp} from "lucide-react"
-import {fmt,pct,day,useData} from "./common"
+import {CloseReport,fmt,pct,day,useData} from "./common"
 import {averages} from "./priceHistory"
 import {PriceChart} from "./Session"
 import {Ranges} from "./Charts"
@@ -53,6 +53,7 @@ function Match({id,rows,current,choose,open,preview}){
 }
 
 export default function TrendRadar({data,open,intraday}){
+  const close=useContext(CloseReport)
   const [tracking,track]=useState(false)
   const [region,setRegion]=useState("india")
   const [query,search]=useState(""),[limit,more]=useState(size)
@@ -85,7 +86,8 @@ export default function TrendRadar({data,open,intraday}){
       <button className={!tracking?"chosen":""} aria-pressed={!tracking} onClick={()=>track(false)}>Current matches</button>
       <button className={tracking?"chosen":""} aria-pressed={tracking} onClick={()=>{track(true);search("")}}>Forecast Tracker</button>
     </div>
-    {tracking?(us&&!sample?<p>{sampleError?"US prices unavailable.":"Loading US prices…"}</p>:<RadarResults currentCount={model?matches.length:null} date={date} key={region} {...{region,stocks,open}}/>):<>
+    {tracking?(us&&!sample?<p>{sampleError?"US prices unavailable.":"Loading US prices…"}</p>:<RadarResults matches={matches} date={date} key={region} {...{region,stocks,open}}/>):<>
+    {!us&&close?.latest>date&&<p role="status">The {day(close.latest)} close is in Forecast Tracker. Updating the screen and predictions. The list below is from {day(date)}.</p>}
     <div className="subhead rankfilters">
       <strong className="stack-rule">Close &gt; SMA 10 &gt; 20 &gt; 50 &gt; 200</strong>
       <label><Search size={16}/><input type="search" aria-label="Search Trend Radar" placeholder="Search name or ticker" value={query} onChange={e=>{search(e.target.value);more(size)}}/></label>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {screen,groupListings,radarReport} from "../src/trends.js"
+import {screen,groupListings,radarReport,membershipChanges} from "../src/trends.js"
 import {averages,movingAverage} from "../src/priceHistory.js"
 assert.deepEqual(screen([],undefined,undefined),{matches:[],eligible:0,above:[0,0,0,0]})
 const date="2026-02-04"
@@ -42,3 +42,6 @@ const frozen=radarReport(captured,[{...dual,price:90},{...dual,symbol:"BSE:A"},{
 assert.deepEqual(Object.keys(frozen.rows),["A","D"])
 assert.deepEqual(frozen.rows.A,[[98,100],[98,90],[.4,null]])
 assert.equal(radarReport({...captured,prior:"2026-01-31"},stocks),null)
+
+assert.deepEqual(membershipChanges(frozen,[{symbol:"A",isin:"one"},{symbol:"D"}],[{id:"one"},{id:"B"}]),
+  {kept:1,removed:1,added:1})

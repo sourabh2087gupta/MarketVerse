@@ -62,6 +62,10 @@ def eligible(folder, region, prior, latest):
     if not path.exists():
         return {}
     candidates = [read(path), *(read(p) for p in folder.glob(f"{region}-{prior}-v*.json.gz"))]
+    return eligible_snapshot(candidates,region,prior,latest)
+
+
+def eligible_snapshot(candidates,region,prior,latest):
     zone, start = ("Asia/Kolkata", time(9, 15)) if region == "india" else ("America/New_York", time(9, 30))
     for doc in sorted(candidates, key=lambda item: item["version"], reverse=True):
         recorded = datetime.fromisoformat(doc["recordedAt"]).astimezone(ZoneInfo(zone))

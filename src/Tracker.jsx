@@ -2,7 +2,7 @@ import {useMemo,useState} from "react"
 import {ArrowUpRight,CheckCircle2,XCircle,Search} from "lucide-react"
 import {day,fmt,pct,tone,useData,ErrorBox} from "./common"
 import {evaluate,summarize} from "./tracker.js"
-import {radarReport} from "./trends.js"
+import {radarReport,membershipChanges} from "./trends.js"
 import "./Tracker.css"
 
 const price=n=>n==null?"—":fmt(n)
@@ -69,7 +69,7 @@ function Results({report,stocks,markets,open,us}){
   const start=page*size
   const change=set=>e=>{set(e.target.value);go(0)}
   return <>
-    <p className="tr-period">Latest close <b>{day(report.latest)}</b> · Prior close <b>{day(report.prior)}</b> · {us?"USD":"INR"}<br/><small>Updates automatically when the completed trading files arrive.</small></p>
+    <p className="tr-period">Latest close <b>{day(report.latest)}</b> · Prior close <b>{day(report.prior)}</b> · {us?"USD":"INR"}<br/><small>{report.backup?"NSE and BSE closing files verified. New model estimates are pending.":"Updates automatically when the completed trading files arrive."}</small></p>
     {!report.isRadar&&<><div className="tr-markets">{Object.entries(report.indices).map(([id,values])=>{
       const market=markets.find(m=>m.symbol===id)
       return market&&<Market key={id} {...{market,values,open}}/>
@@ -98,17 +98,20 @@ function Results({report,stocks,markets,open,us}){
   </>
 }
 
-export function RadarResults({region,stocks,open,currentCount,date}){
+export function RadarResults({region,stocks,open,matches,date}){
   const {data,error}=useData("tracker-"+region+".json")
   const report=useMemo(()=>radarReport(data,stocks),[data,stocks])
+  const change=useMemo(()=>report&&date===report.latest?membershipChanges(report,stocks,matches):null,[report,date,stocks,matches])
   if(error)return <ErrorBox/>
   if(!data)return <p>Loading Radar results…</p>
   return <div className="tracker">
     <h3>Trend Radar results</h3>
     <p className="radar-summary">
-      {currentCount!=null&&date===data.latest&&<span><b>{fmt(currentCount,0)} current matches</b> · {day(date)} · Awaiting the next close</span>}
-      {report&&<span><b>{fmt(Object.keys(report.rows).length,0)} earlier matches</b> · {day(report.prior)} · Results below</span>}
+      {report&&<span><b>{fmt(Object.keys(report.rows).length,0)} earlier matches</b> · {day(report.prior)} → {day(report.latest)} · Scored below</span>}
+      {date===data.latest?<span><b>{fmt(matches.length,0)} current matches</b> · {day(date)} · Scored after the next close</span>:
+        <span>Updating the latest screen…</span>}
     </p>
+    {change&&<p className="radar-changes">{change.kept} stayed on the list · {change.removed} dropped out · {change.added} joined. Results use the original list, including shares that dropped out.</p>}
     {report?<Results key={report.latest} {...{report,stocks,open}} us={region==="us"}/>:
       <p>No eligible screen was saved before the {day(data.latest)} session. Results appear after the next matched close.</p>}
   </div>

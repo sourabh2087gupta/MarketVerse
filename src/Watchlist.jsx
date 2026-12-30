@@ -1,6 +1,6 @@
-import {useEffect,useState,useMemo,useRef} from "react"
+import {useEffect,useState,useMemo,useRef,useContext} from "react"
 import {Star,Plus,TrendingUp,TrendingDown,ChevronDown,Pencil,Trash2,X} from "lucide-react"
-import {day,fmt,pct,tone,useData} from "./common"
+import {CloseReport,day,fmt,pct,tone,useData} from "./common"
 import {listKey,readLists,updateLists} from "./watchlists.js"
 import {marked,useQuotes} from "./marketQuotes"
 import {signal,confidence} from "./forecast.js"
@@ -148,14 +148,15 @@ export default function Watchlist({data,watch,open,add,enabled}){
     &&(!venue||(s.exchange||"NSE")===venue)&&(!sme||s.sme)).sort((a,b)=>b.move-a.move),[data,venue,sme])
   const movers=direction===1?current.filter(s=>s.move>0).slice(0,8):current.filter(s=>s.move<0).slice(-8).reverse()
   const items=watch.symbols.map(symbol=>index.get(symbol)||{symbol,missing:true,name:"Outside the current directory"})
-  const {data:next,error}=useData(tracking?null:"next-india.json",data.asOf)
+  const close=useContext(CloseReport)?.latest||data.asOf
+  const {data:next,error}=useData(tracking?null:"next-india.json",close)
   const estimates=useMemo(()=>new Map(next?.rows),[next])
   function forecast(s){
     const up=estimates.get(s.symbol),down=next?.details?.[s.symbol]?.[0]
     const score=confidence(up,down)
     return <small className="watch-signal" title={next&&"Model estimate from "+day(next.asOf)}>
-      Next · {!next?error?"Unavailable":"Loading…":next.asOf<data.asOf?"Updating…":signal(up,down)}
-      {score!=null&&next.asOf>=data.asOf&&" · "+fmt(score*100,1)+"% confidence"}
+      Next · {!next?error?"Unavailable":"Loading…":next.asOf<close?"Updating…":signal(up,down)}
+      {score!=null&&next.asOf>=close&&" · "+fmt(score*100,1)+"% confidence"}
     </small>
   }
   const header=<div className="saved-heading">
