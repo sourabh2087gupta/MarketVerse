@@ -36,7 +36,13 @@ def build(root):
                     "radar-india.json","radar-us.json","tracker-india.json","tracker-us.json"
                 }:
                     (site/"data"/path.stem).write_bytes(raw)
-        for name in changes.keys()|forecasts.keys():
+        # Preserve the exact predictions recorded before the next open for
+        # the independent close check. Only public scores and membership.
+        for key in ("india","radar/india"):
+            path=output/"predictions"/f"{key}-{status['india']}.json.gz"
+            if path.exists():
+                z.writestr("saved/"+key,gzip.decompress(path.read_bytes()))
+        for name in sorted(changes.keys()|forecasts.keys()):
             z.writestr("charts/"+name,json.dumps(dict(extra=changes[name],forecasts=forecasts.get(name,[])),allow_nan=False))
     sha=hashlib.sha256(archive.read_bytes()).hexdigest()
     archive.replace(site/(sha+".zip"))

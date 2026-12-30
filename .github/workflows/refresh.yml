@@ -1,10 +1,14 @@
 name: Refresh public market data
 on:
   schedule:
-    - cron: '17 11 * * 1-5'
+    # Staggered starts from 16:04 IST. Runners can start late.
+    - cron: '34,49 10 * * 1-5'
+    - cron: '4,19,34,49 11 * * 1-5'
+    - cron: '7 12 * * 1-5'
     - cron: '37 12 * * 1-5'
     - cron: '33 13 * * 1-5'
     - cron: '47 15 * * 1-5'
+    - cron: '23 18 * * 1-5'
     - cron: '37 22 * * 1-5'
     - cron: '17 2 * * 2-6'
   workflow_dispatch:
@@ -34,7 +38,13 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -u -m pipeline.cloud .cache/daily-cloud
+      - name: Collect final reports and train models
+        run: |
+          for attempt in 1 2 3; do
+            python -u -m pipeline.cloud .cache/daily-cloud
+            if python -c 'import json,sys; sys.exit(int(bool(json.load(open(".cache/daily-cloud/output/status.json"))["retry"])))'; then break; fi
+            if [ "$attempt" != 3 ]; then sleep 90; fi
+          done
       - name: Verify the public feed and publish changes
         run: |
           cp tools/build_feed.py .cache/daily-cloud/

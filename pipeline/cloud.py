@@ -1,8 +1,5 @@
 """Incremental weekday update for the hosted app. Run from the main checkout."""
-import csv
-import gzip
 import json
-import math
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -13,43 +10,7 @@ from .contest import VERSION
 from .cloud_models import fit_region, update_summary, rescore
 from .cloud_seed import stocks
 from .cloud_tracker import publish, read, save
-from .exchange import get_reports, report_path
-
-
-def exchange_bars(directory,day):
-    result={}
-    def key(s):
-        return s.get("file") or "listing-"+s["symbol"]
-    nse={(s.get("ticker",s["symbol"]),bool(s.get("sme"))):key(s) for s in directory
-         if s.get("exchange")!="BSE"}
-    bse={(s["code"],s["isin"]):key(s) for s in directory if s.get("exchange")=="BSE" and s.get("isin")}
-    for exchange in ("NSE","BSE"):
-        start=len(result)
-        with gzip.open(report_path(exchange,day),"rt",encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f,skipinitialspace=True):
-                if exchange=="NSE":
-                    series=row["SERIES"].strip()
-                    if series not in {"EQ","BE","BZ","SM","ST","SZ"} or row["DATE1"].strip().lower()!=day.strftime("%d-%b-%Y").lower():
-                        continue
-                    name=nse.get((row["SYMBOL"].strip(),series in {"SM","ST","SZ"}))
-                    keys=("OPEN_PRICE","HIGH_PRICE","LOW_PRICE","CLOSE_PRICE","TTL_TRD_QNTY")
-                else:
-                    if row["TradDt"]!=day.isoformat():
-                        continue
-                    name=bse.get((row["FinInstrmId"],row["ISIN"]))
-                    keys=("OpnPric","HghPric","LwPric","ClsPric","TtlTradgVol")
-                if not name:
-                    continue
-                try:
-                    o,h,l,c,v=[float(row[k]) for k in keys]
-                except (ValueError,TypeError):
-                    continue
-                if 0<l<=min(o,c)<=max(o,c)<=h and math.isfinite(h) and 0<v and math.isfinite(v):
-                    result[name]=[day.isoformat(),o,h,l,c,int(v)]
-        print(day,exchange,len(result)-start)
-        if len(result)-start<1500:
-            raise ValueError("Incomplete "+exchange+" file")
-    return result
+from .exchange import get_reports, exchange_bars
 
 
 def prices(ticker):
@@ -143,9 +104,13 @@ def refresh(root,now):
         status[region]=dates[-1]
     for region in ("india","us"):
         publish(root,docs,markets,region,status[region])
-    status.update(checked=now.isoformat(),retry=failed)
-    (output/"status.json").write_text(json.dumps(status)+"\n")
-    print(status)
+    # An unchanged poll should not redeploy the static site or reload installed apps.
+    previous=json.loads((output/"status.json").read_bytes())
+    status["retry"]=failed
+    if status!=previous or changes:
+        status["checked"]=now.isoformat()
+        (output/"status.json").write_text(json.dumps(status)+"\n")
+    print("Checked",now.isoformat(),status)
 
 
 if __name__=="__main__":

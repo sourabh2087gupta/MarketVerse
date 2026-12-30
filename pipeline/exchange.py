@@ -1,4 +1,5 @@
 """Official NSE and BSE daily trade files, cached by exchange date."""
+import math
 import gzip
 import csv
 import io
@@ -92,6 +93,42 @@ def fetch_report(args):
         except (requests.RequestException,zipfile.BadZipFile,KeyError,csv.Error,ValueError):
             pass
     return False
+
+
+def exchange_bars(directory,day):
+    result={}
+    def key(s):
+        return s.get("file") or "listing-"+s["symbol"]
+    nse={(s.get("ticker",s["symbol"]),bool(s.get("sme"))):key(s) for s in directory
+         if s.get("exchange")!="BSE"}
+    bse={(s["code"],s["isin"]):key(s) for s in directory if s.get("exchange")=="BSE" and s.get("isin")}
+    for exchange in ("NSE","BSE"):
+        start=len(result)
+        with gzip.open(report_path(exchange,day),"rt",encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f,skipinitialspace=True):
+                if exchange=="NSE":
+                    series=row["SERIES"].strip()
+                    if series not in {"EQ","BE","BZ","SM","ST","SZ"} or row["DATE1"].strip().lower()!=day.strftime("%d-%b-%Y").lower():
+                        continue
+                    name=nse.get((row["SYMBOL"].strip(),series in {"SM","ST","SZ"}))
+                    keys=("OPEN_PRICE","HIGH_PRICE","LOW_PRICE","CLOSE_PRICE","TTL_TRD_QNTY")
+                else:
+                    if row["TradDt"]!=day.isoformat():
+                        continue
+                    name=bse.get((row["FinInstrmId"],row["ISIN"]))
+                    keys=("OpnPric","HghPric","LwPric","ClsPric","TtlTradgVol")
+                if not name:
+                    continue
+                try:
+                    o,h,l,c,v=[float(row[k]) for k in keys]
+                except (ValueError,TypeError):
+                    continue
+                if 0<l<=min(o,c)<=max(o,c)<=h and math.isfinite(h) and 0<v and math.isfinite(v):
+                    result[name]=[day.isoformat(),o,h,l,c,int(v)]
+        print(day,exchange,len(result)-start)
+        if len(result)-start<1500:
+            raise ValueError("Incomplete "+exchange+" file")
+    return result
 
 
 def sessions():
