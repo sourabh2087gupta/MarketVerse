@@ -27,3 +27,7 @@ assert.equal(orderRows(rows,"size")[0].stock.cap,"Large cap")
 assert.equal(orderRows(rows,"up")[0].p,.77)
 assert.equal(orderRows(rows,"down")[0].down,.56)
 console.log("Provisional forecasts, stale-data exclusions and sort orders passed")
+
+assert.equal(signal(.25,.22),"Flat")
+assert.equal(confidence(.25,.22),.53)
+assert.equal(signal(.33,.38),"Slightly bearish")

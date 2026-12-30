@@ -22,7 +22,15 @@ N=420
 EVAL=90
 
 
-def examples(df,days):
+def market_context(frame,days):
+    """Equal-weight session context. Each row uses only same-day and earlier trades."""
+    close=frame.pivot_table(index="day",columns="symbol",values="Close",aggfunc="first",observed=True).reindex(days)
+    daily=close.pct_change(fill_method=None)
+    valid=daily.where(daily.abs()<.25)
+    return valid.mean(axis=1).fillna(0)
+
+
+def examples(df,days,context=None):
     df=df.drop_duplicates(["day","symbol"])
     prices=df.pivot(index="day",columns="symbol",values=[k for k in ["Close","Volume","Open","High","Low"] if k in df]).reindex(days)
     c,v=prices.Close,prices.Volume
@@ -49,6 +57,25 @@ def examples(df,days):
         r.abs().rolling(5).mean()/r.abs().rolling(20).mean().clip(lower=.001),
         np.log1p(v/v.shift(1)),(r>0).rolling(3).sum(),(r<0).rolling(3).sum(),
         (r==0).rolling(5).sum(),r.rolling(20).max(),r.rolling(20).min())])
+    if context is not None:
+        relative=r.sub(context,axis=0)
+        # Intraday reversals and an unusual closing move relative to the market.
+        opening,high,low=(prices.Open,prices.High,prices.Low) if "Open" in prices else (c,c,c)
+        gap=opening/c.shift(1)-1
+        body=c/opening-1
+        spread=high-low
+        location=((c-low)/spread).fillna(.5)
+        turnover=c*v
+        extra=[
+            relative, relative.rolling(5).sum(), relative.rolling(20).sum(),
+            relative/relative.rolling(20).std().clip(lower=.001),
+            relative.rolling(5).mean()/relative.rolling(20).std().clip(lower=.001),
+            location.rolling(3).mean(),location.rolling(20).mean(),
+            gap.rolling(5).mean(),body.rolling(5).mean(),gap.rolling(20).mean(),body.rolling(20).mean(),
+            (high==low).rolling(20).sum(), (c==low).rolling(20).sum(), (c==high).rolling(20).sum(),
+            np.log1p(turnover/turnover.rolling(20).median()),
+            (c/c.shift(2)-1), (r==0).astype(float), np.log(c)]
+        x=np.column_stack([x,*[m.to_numpy()[i,j] for m in extra]])
     future=r.shift(-1).to_numpy()[i,j]
     future[(v.shift(-1).to_numpy()[i,j]<=0)|~np.isfinite(future)]=np.nan
     return i,c.columns.to_numpy()[j],x.astype("float32"),future
@@ -113,22 +140,24 @@ def panels(frame,days):
     frame["symbol"]=frame.symbol.astype("category")
     symbols=frame.symbol.unique()
     stride=6 if len(symbols)>500 else 1
+    context=market_context(frame,days) if stride>1 else None
     for n in range(0,len(symbols),300):
         f=frame.loc[frame.symbol.isin(symbols[n:n+300])].copy()
         f["symbol"]=f.symbol.cat.remove_unused_categories()
-        i,s,x,y=examples(f,days)
+        i,s,x,y=examples(f,days,context)
         offset=pd.Categorical(s).codes.astype(int)
         train=(i+offset)%stride==0
-        keep=train|((i+offset+1)%stride==0)|(i>=len(days)-EVAL-83)
-        batches.append((i[keep],s[keep],x[keep],y[keep],train[keep]))
-    d,s,x,y,sample=(np.concatenate(z) for z in zip(*batches))
+        expanded=train|((i+offset+1)%stride==0)
+        keep=expanded|(i>=len(days)-EVAL-83)
+        batches.append((i[keep],s[keep],x[keep],y[keep],train[keep],expanded[keep]))
+    d,s,x,y,sample,expanded=(np.concatenate(z) for z in zip(*batches))
     del batches
     last=len(days)-1
     pairs=pd.MultiIndex.from_arrays([s,d])
     prev=pairs.get_indexer(pd.MultiIndex.from_arrays([s,d-1]))
     paired=np.isfinite(y)&(prev>=0)&(d<last)&(np.abs(x[:,0])<=.2)
-    scenario_x=np.column_stack([x[prev[paired]],x[paired,0]])
-    return (Panel(d,x,y,sample,symbols=s),Panel(d[paired],scenario_x,y[paired],sample[paired],True,s[paired]),
+    scenario_x=np.column_stack([x[prev[paired],:58],x[paired,0]])
+    return (Panel(d,x,y,sample,symbols=s,expanded=expanded if stride>1 else None),Panel(d[paired],scenario_x,y[paired],sample[paired],True,s[paired]),
             s[d==last],x[d==last],"Boosted" if stride>1 else "Linear")
 
 
@@ -140,7 +169,7 @@ def ranking(frame,days,report=None):
     models={}
     for label,panel in (("close",close),("scenario",provisional)):
         selected,validation=choose(panel,cutoff,incumbent)
-        y,scores=compare(panel,cutoff,last)
+        y,scores=compare(panel,cutoff,last,None if report is not None else (selected,))
         check={k:metrics(y,v) for k,v in scores.items()}
         print("Reserved",label,{k:(round(v["threeWay"],5),round(v["brier"],6)) for k,v in check.items()},flush=True)
         # Reserved outcomes are diagnostic only. Never re-select using them.
@@ -162,10 +191,10 @@ def ranking(frame,days,report=None):
         idx=np.flatnonzero(dates==k)
         hits.extend(actual[idx[np.argsort(-prob[idx])[:10]]].tolist())
     def refit(panel,name):
-        return panel.fit(name,panel.sample&np.isfinite(panel.y)&(panel.d<last))
+        return panel.train_before(name,last)
     down,flat,pred=refit(close,models["close"])(current).T
     order=np.argsort(-pred)
-    curves=curve(refit(provisional,models["scenario"]),current)[:,:,[0,2]].round(4)
+    curves=curve(refit(provisional,models["scenario"]),current[:,:58])[:,:,[0,2]].round(4)
     details={str(key):[round(float(down[i]),6),warning(features),curves[i].tolist()]
              for i,(key,features) in enumerate(zip(keys,current))}
     return dict(asOf=str(days[-1].date()),start=str(days[cutoff].date()),end=str(days[last-1].date()),

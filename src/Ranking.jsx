@@ -7,8 +7,8 @@ import {caps,orderRows,signal,signalStyles} from "./forecast.js"
 import {Direction,Nowcast} from "./Forecast.jsx"
 import {marketState,useQuotes} from "./marketQuotes"
 
-const titles={Momentum:"Volume and momentum model",Diversified:"Momentum and tree ensemble",Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
-const labels=["All","Up","Slightly bullish","Slightly bearish","Down","Balanced","Unavailable"]
+const titles={Relative:"Market-relative model",Expanded:"Market-relative model with more training samples",Combined:"Market-relative ensemble",Momentum:"Volume and momentum model",Diversified:"Momentum and tree ensemble",Pressure:"Trading pressure model",Ensemble:"Pressure and candle ensemble",Linear:"Logistic regression",Boosted:"Boosted trees",Candle:"Candle and volume model",Randomized:"Randomized trees",Blend:"Combined tree models"}
+const labels=["All","Up","Slightly bullish","Slightly bearish","Down","Flat","Balanced","Unavailable"]
 const perPage=10
 
 export default function Ranking({stocks,open,enabled,initialRegion="india",daily}){
@@ -82,7 +82,7 @@ export default function Ranking({stocks,open,enabled,initialRegion="india",daily
             <option value="name">Company name</option></select></label>
           <label className="quiet-filter"><input type="checkbox" checked={quiet} onChange={e=>{hide(e.target.checked);go(0)}}/>Hide flagged shares</label>
         </div>
-        <p className="forecast-note">Confidence is the model’s estimated chance of the indicated direction. Below 55%, a stronger Up estimate is slightly bullish and a stronger Down estimate is slightly bearish. The following session estimate assumes today ends at the latest quote. Quotes may be delayed.</p>
+        <p className="forecast-note">Confidence is the model’s estimated chance of the indicated direction. Flat means an unchanged close is the most likely outcome. Below 55%, a directional forecast is marked slightly bullish or slightly bearish. The following session estimate assumes today ends at the latest quote. Quotes may be delayed.</p>
         <Disclaimer/>
         <div className="scroll"><table><thead><tr><th>#</th><th>Company</th><th>{us?"30 sessions":"Exchange"}</th><th>Saved close</th><th>Closing forecast</th><th>Latest · {us?"$":"₹"}</th><th>Following session</th></tr></thead>
           <tbody>{visible.map(({stock:s,p,down,warning},i)=><tr key={s.symbol}>

@@ -12,6 +12,7 @@ export function orderRows(rows,mode){
 export const strongThreshold=.55
 export function signal(up,down){
   if(!Number.isFinite(up)||!Number.isFinite(down))return "Unavailable"
+  if(1-up-down>Math.max(up,down))return "Flat"
   if(up===down)return "Balanced"
   if(Math.max(up,down)<strongThreshold)return up>down?"Slightly bullish":"Slightly bearish"
   return up>down?"Up":"Down"
@@ -20,8 +21,9 @@ export function signal(up,down){
 export const signalStyles={"Up":"rise","Slightly bullish":"lean-up","Slightly bearish":"lean-down","Down":"fall"}
 
 export function confidence(up,down){
-  if(!Number.isFinite(up)||!Number.isFinite(down)||up===down)return null
-  return Math.max(up,down)
+  const label=signal(up,down)
+  if(label==="Unavailable"||label==="Balanced")return null
+  return label==="Flat"?1-up-down:Math.max(up,down)
 }
 
 export function scenario(data,stock,quote,now=Date.now()){

@@ -21,3 +21,6 @@ assert.equal(all(99,[.45,.49]).probability,.49)
 assert.equal(all(99,[.51,.44]).result,"Incorrect")
 assert.equal(check(99,[.45,.49]).called,false)
 assert.equal(all(100,null).result,"No forecast")
+
+assert.equal(all(100,[.25,.22]).probability,.53)
+assert.equal(all(100,[.25,.22]).result,"Correct")

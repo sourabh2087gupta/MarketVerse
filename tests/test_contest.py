@@ -1,6 +1,9 @@
 import unittest
 from unittest.mock import patch
 import numpy as np
+import pandas as pd
+from pipeline.next_session import examples, market_context
+from pipeline.contest import select_model
 from pipeline.contest import Panel, choose, interpolate, metrics, CANDIDATES
 from pipeline.cloud_models import public_scores
 
@@ -50,3 +53,31 @@ class ModelTests(unittest.TestCase):
         self.assertNotIn("accuracy",public)
         self.assertNotIn("brier",public)
         self.assertEqual(public["models"]["close"],"Candle")
+
+    def test_extra_samples_purge_the_boundary(self):
+        d=np.arange(9)
+        panel=Panel(d,d[:,None],np.array([1,0,1,-1,np.nan,0,-1,0,np.nan]),d%6==0,expanded=d%6<2)
+        self.assertEqual(d[panel.training("Expanded",7)].tolist(),[0,1,6])
+        self.assertEqual(d[panel.training("Diversified",7)].tolist(),[0,6])
+
+    def test_extra_training_requires_reliable_up_calls(self):
+        old=dict(threeWay=.54,brier=.24,upCount=500,upPrecision=.61)
+        scores=dict(Diversified=old,Expanded=dict(old,threeWay=.55,upPrecision=.60))
+        self.assertEqual(select_model(scores,"Diversified"),"Diversified")
+        scores["Combined"]=dict(old,threeWay=.545,brier=.239)
+        self.assertEqual(select_model(scores,"Diversified"),"Combined")
+        scores["Combined"]["upCount"]=5
+        self.assertEqual(select_model(scores,"Diversified"),"Diversified")
+
+    def test_market_context_ignores_future_prices(self):
+        days=pd.date_range("2026-01-01",periods=65)
+        frame=pd.concat([pd.DataFrame(dict(day=days,symbol=s,Volume=100,
+            Close=100+np.arange(len(days))*rate)) for s,rate in (("A",1),("B",.5))])
+        def features():
+            d,_,x,_=examples(frame,days,market_context(frame,days))
+            return x[d<64]
+        a=features()
+        frame.loc[frame.day==days[-1],"Close"]*=1.1
+        np.testing.assert_array_equal(a,features())
+        self.assertEqual(a.shape[1],76)
+        self.assertTrue(np.isfinite(a).all())

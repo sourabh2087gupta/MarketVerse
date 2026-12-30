@@ -4,7 +4,7 @@ export function evaluate([prior,latest,scores],all=false){
   const up=scores?.[0],down=scores?.[1]
   const legacy=Number.isFinite(up)&&down==null
   const flat=legacy?0:Math.max(0,1-up-down)
-  const best=legacy?(up>=.5?"Up":"Flat or lower"):down>=Math.max(flat,up)?"Down":flat>=up?"Flat":"Up"
+  const best=legacy?(up>=.5?"Up":"Flat or lower"):flat>Math.max(up,down)?"Flat":up>down?"Up":"Down"
   const label=legacy?(up>=strongThreshold?"Up":"Below 55%"):signal(up,down)
   const prediction=!Number.isFinite(up)?"No forecast":all&&(legacy||best==="Flat")?best:label
   const move=prior?.[1]>0&&latest?.[1]>0?(latest[1]/prior[1]-1)*100:null
