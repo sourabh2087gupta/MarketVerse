@@ -41,7 +41,8 @@ def build(root):
         for key in ("india","radar/india"):
             path=output/"predictions"/f"{key}-{status['india']}.json.gz"
             if path.exists():
-                z.writestr("saved/"+key,gzip.decompress(path.read_bytes()))
+                snapshots=[path,*path.parent.glob(path.name.replace(".json.gz","-v*.json.gz"))]
+                z.writestr("saved/"+key,json.dumps([json.loads(gzip.decompress(p.read_bytes())) for p in snapshots]))
         for name in sorted(changes.keys()|forecasts.keys()):
             z.writestr("charts/"+name,json.dumps(dict(extra=changes[name],forecasts=forecasts.get(name,[])),allow_nan=False))
     sha=hashlib.sha256(archive.read_bytes()).hexdigest()
