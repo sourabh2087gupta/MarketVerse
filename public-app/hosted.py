@@ -17,8 +17,9 @@ def create_app():
     app=Flask(__name__,static_folder=None)
     version=hashlib.sha256((serve.DIST/"index.html").read_bytes()).hexdigest()[:12]
     daily=DailyFeed(serve.DATA)
-    # The shell and health endpoint must be ready during the initial feed download.
-    daily.check()
+    # Finish initial verification before a worker can expose its bundled prices.
+    # Starting a background thread before worker fork can leave it permanently busy.
+    daily.check(startup=True)
     closes=ClosingCheck(daily)
 
     def revision(info):
