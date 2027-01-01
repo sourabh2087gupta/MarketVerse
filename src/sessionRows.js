@@ -9,5 +9,5 @@ export function sessionRows(bars,quote){
   }
   const price=value=>Number.isFinite(value)&&value>0?value:null
   const kind=quote.stale?"stale":quote.sessionOpen?"trading":"provisional"
-  return {kind,rows:[[date,price(quote.open),price(quote.high),price(quote.low),quote.price],last]}
+  return {kind,rows:[[date,price(quote.open),price(quote.high),price(quote.low),quote.price],...saved]}
 }

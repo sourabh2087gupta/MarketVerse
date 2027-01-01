@@ -115,6 +115,9 @@ try{
       await expect(page.locator(".quote-panel .price")).toContainText("₹1,226.40")
       await expect(page.locator(".quote-panel .price em")).toHaveText("-0.20%")
       await expect(page.locator(".latestQuote")).toContainText("Previous close ₹1,228.80")
+      await expect(page.locator(".sessions tbody tr")).toHaveCount(3)
+      await expect(page.locator(".sessions tbody tr").nth(1)).toContainText("Latest close")
+      await expect(page.locator(".sessions tbody tr").last()).toContainText("Prior close")
     }
     await expect(page.locator("#peers,.machine")).toHaveCount(0)
     await expect(page.locator(".quote-panel .forecast-strip .confidence").first()).toContainText("Confidence")

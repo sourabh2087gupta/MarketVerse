@@ -9,7 +9,7 @@ import {clockTime} from "./marketQuotes"
 
 function Sessions({bars,unit,quote}){
   const {rows,kind}=sessionRows(bars,quote)
-  const label={trading:"In session",provisional:"Provisional",stale:"Last received",saved:"Last close"}[kind]
+  const label={trading:"In session",provisional:"Provisional",stale:"Last received",saved:"Latest close"}[kind]
   const pending=kind!=="saved"
   return <div className="session-wrap">
     {pending&&<div className="session-update" role="status">
@@ -17,9 +17,9 @@ function Sessions({bars,unit,quote}){
       <small>{kind==="trading"?"Latest price until close":"Updates when daily records arrive"}</small>
     </div>}
     <table className="sessions" aria-label="Latest and previous trading sessions">
-      <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>{pending?"Last":"Close"}</th></tr></thead>
+      <thead><tr><th>Session · {unit}</th><th>Open</th><th>High</th><th>Low</th><th>{pending?"Last / Close":"Close"}</th></tr></thead>
       <tbody>{rows.map(([date,o,h,l,c],i)=>
-        <tr key={date} className={!i&&pending?"forming":""}><th scope="row">{i?"Prior close":label}<small>{day(date)}</small></th>
+        <tr key={date} className={!i&&pending?"forming":""}><th scope="row">{!i?label:pending&&i===1?"Latest close":"Prior close"}<small>{day(date)}</small></th>
           <td>{fmt(o)??"—"}</td><td className="green">{fmt(h)??"—"}</td><td className="red">{fmt(l)??"—"}</td><td>{fmt(c)}</td>
         </tr>)}</tbody>
     </table>

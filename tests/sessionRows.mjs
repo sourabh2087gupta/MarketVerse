@@ -6,7 +6,7 @@ const quote={price:1230.4,open:1228,high:1237.7,low:1220.1,sessionDate:"2026-12-
 const current=sessionRows(history,quote)
 assert.equal(current.kind,"trading")
 assert.deepEqual(current.rows[0],["2026-12-28",1228,1237.7,1220.1,1230.4])
-assert.equal(current.rows[1],history[1])
+assert.deepEqual(current.rows.slice(1),[history[1],history[0]])
 assert.equal(sessionRows(history,{...quote,sessionOpen:false}).kind,"provisional")
 assert.equal(sessionRows(history,{...quote,stale:true}).kind,"stale")
 assert.equal(sessionRows(history,{...quote,open:undefined}).rows[0][1],null)
