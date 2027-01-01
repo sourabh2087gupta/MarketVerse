@@ -83,5 +83,16 @@ class DailyUpdateTests(unittest.TestCase):
                 feed.refresh()
                 self.assertTrue(feed.failed)
                 self.assertEqual(json.loads(feed.read(name)),chart)
+            bundle=root/"app"
+            bundle.mkdir()
+            (bundle/"startup-feed.json").write_text(json.dumps(info))
+            (bundle/"startup-feed.zip").write_bytes(payload)
+            cold=DailyFeed(bundle/"dist/data")
+            with patch("daily_feed.requests.get",side_effect=OSError):
+                cold.check(startup=True)
+            self.assertTrue(cold.failed)
+            self.assertEqual(cold.info,info)
+            self.assertEqual(json.loads(cold.read("index.json"))["asOf"],day)
+            cold.archive.close()
             feed.archive.close()
             feed.file.close()

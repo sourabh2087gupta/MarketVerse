@@ -1,4 +1,5 @@
 """Read-only daily overlay. Keep the last verified release if the feed is down."""
+import os
 import gzip
 import hashlib
 import json
@@ -17,8 +18,7 @@ class DailyFeed:
     def __init__(self, folder):
         self.folder=folder
         self.lock=threading.Lock()
-        self.ready=threading.Event()
-        self.running=False
+        self.running=None
         self.until=0
         self.info={}
         self.archive=None
@@ -27,9 +27,12 @@ class DailyFeed:
 
     def check(self,startup=False):
         with self.lock:
+            if self.running and self.running!=os.getpid():
+                self.running=None
+                self.until=0
             if self.running or time.monotonic()<self.until:
                 return
-            self.running=True
+            self.running=os.getpid()
             self.until=time.monotonic()+60
         if startup:
             self.refresh()
@@ -66,7 +69,8 @@ class DailyFeed:
                 with self.lock:
                     if self.archive:
                         self.archive.close()
-                        self.file.close()
+                        if self.file:
+                            self.file.close()
                     self.archive,self.file=archive,target
                     self.info=info
             else:
@@ -74,17 +78,32 @@ class DailyFeed:
             print("Daily records loaded",info["india"],info["us"],flush=True,file=sys.stderr)
             self.failed=False
         except Exception as exc:
+            if not self.info:
+                self.restore()
             self.failed=True
-            self.until=time.monotonic()+45
+            self.until=time.monotonic()+15
             print("Daily feed unavailable. Retrying.",type(exc).__name__,file=sys.stderr,flush=True)
 
         finally:
             with self.lock:
-                self.running=False
-                self.ready.set()
+                self.running=None
+
+    def restore(self):
+        """Use the verified deployment snapshot if the feed is down on a cold start."""
+        folder=self.folder.parent.parent
+        try:
+            info=json.loads((folder/"startup-feed.json").read_bytes())
+            path=folder/"startup-feed.zip"
+            if hashlib.sha256(path.read_bytes()).hexdigest()!=info["sha256"]:
+                return
+            archive=zipfile.ZipFile(path)
+            with self.lock:
+                self.archive=archive
+                self.info=info
+        except (OSError,ValueError,KeyError,zipfile.BadZipFile):
+            return
 
     def read(self,name):
-        self.ready.wait(10)
         with self.lock:
             if not self.archive:
                 return None

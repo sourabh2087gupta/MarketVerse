@@ -55,6 +55,20 @@ def unpack():
     # Reuse the large encrypted data snapshot for interface-only updates.
     if Path("public-app").is_dir():
         shutil.copytree("public-app","app",dirs_exist_ok=True)
+    # Preserve a current, digest-verified fallback across free-host cold starts.
+    if Path("app/daily_feed.py").is_file():
+        sys.path.insert(0,str(Path("app").resolve()))
+        from daily_feed import DailyFeed
+        feed=DailyFeed(Path("app/dist/data"))
+        feed.check(startup=True)
+        if feed.file and feed.info:
+            import json
+            feed.file.seek(0)
+            with Path("app/startup-feed.zip").open("wb") as out:
+                shutil.copyfileobj(feed.file,out)
+            Path("app/startup-feed.json").write_text(json.dumps(feed.info))
+            feed.archive.close()
+            feed.file.close()
     for name in ("index.json","listings.json"):
         path=Path("app/dist/data")/name
         path.with_suffix(".json.gz").write_bytes(gzip.compress(path.read_bytes(),mtime=0))
