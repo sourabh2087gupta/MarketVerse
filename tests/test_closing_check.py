@@ -16,6 +16,7 @@ class ClosingTests(unittest.TestCase):
             "index.json":{"stocks":[dict(symbol="ABC",file="ABC.json"),dict(symbol="XYZ")]},
             "listings.json":{"stocks":[]},
             "tracker-india.json":dict(latest=self.prior,rows={"ABC":[None,[11,12]]}),
+            "saved/windows":{"asOf":self.prior,"closes":{"ABC.json":[10]*199}},
             "saved/india":[self.snapshot],
             "saved/radar/india":[dict(self.snapshot, rows={"ABC":[.51,True]})]
         }
@@ -32,6 +33,9 @@ class ClosingTests(unittest.TestCase):
         result=self.check()
         self.assertEqual(result["rows"]["ABC"],[[11,12],[10,13],[.6,.3]])
         self.assertIsNone(result["rows"]["XYZ"][1])
+        self.assertEqual(result["updates"]["ABC.json"],[self.bars[-1]])
+        self.assertEqual(result["benchmarks"]["^NSEI"],[self.bars[-1]])
+        self.assertEqual(result["averages"]["ABC.json"],[10.3,10.15,10.06,10.015])
         self.assertEqual(result["radar"]["rows"]["ABC"],[.51,True])
         self.snapshot["recordedAt"]=self.latest+"T08:00:00Z"
         self.assertIsNone(self.check()["rows"]["ABC"][2])

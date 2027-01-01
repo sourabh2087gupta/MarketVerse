@@ -31,9 +31,9 @@ class DailyUpdateTests(unittest.TestCase):
                 nse_daily(datetime(2026,12,28).date())
 
     def test_session_boundaries(self):
-        utc=datetime(2026,12,28,10,29,tzinfo=timezone.utc)
+        utc=datetime(2026,12,28,9,59,tzinfo=timezone.utc)
         self.assertEqual(cutoff(utc,"India"),"2026-12-27")
-        self.assertEqual(cutoff(utc.replace(minute=30),"India"),"2026-12-28")
+        self.assertEqual(cutoff(utc.replace(hour=10,minute=0),"India"),"2026-12-28")
         self.assertEqual(cutoff(utc.replace(hour=21),"Global"),"2026-12-27")
         self.assertEqual(cutoff(utc.replace(hour=22),"Global"),"2026-12-28")
 

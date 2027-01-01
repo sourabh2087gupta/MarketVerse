@@ -1,13 +1,13 @@
 name: Refresh public market data
 on:
   schedule:
-    # Staggered starts from 16:04 IST. Runners can start late.
-    - cron: '34,49 10 * * 1-5'
-    - cron: '4,19,34,49 11 * * 1-5'
+    # Include special weekend sessions. The app also checks independently of Actions.
+    - cron: '4,19,34,49 10 * * *'
+    - cron: '4,19,34,49 11 * * *'
     - cron: '7 12 * * 1-5'
-    - cron: '37 12 * * 1-5'
+    - cron: '37 12 * * *'
     - cron: '33 13 * * 1-5'
-    - cron: '47 15 * * 1-5'
+    - cron: '47 15 * * *'
     - cron: '23 18 * * 1-5'
     - cron: '37 22 * * 1-5'
     - cron: '17 2 * * 2-6'

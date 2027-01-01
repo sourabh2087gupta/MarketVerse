@@ -60,6 +60,7 @@ def fit_region(root,docs,region,date,market_bars,history):
     for daily in history:
         for name,bar in daily.items():
             extra[name].append(bar)
+    windows={}
     records=since=charts=0
     frames,train,latest=[],[],[]
     for path in sorted((root/"seed").glob(region+"-*.gz")):
@@ -70,6 +71,8 @@ def fit_region(root,docs,region,date,market_bars,history):
                 s=directory[symbol]
                 bars.extend(extra[s["file"]])
                 update_summary(s,bars)
+                if not us:
+                    windows[s["file"]]=[b[4] for b in bars[-199:]]
                 s.update(trend_stats([b[4] for b in bars[-200:]]))
                 if us:
                     docs["next-us"]["companies"][symbol].update({k:v for k,v in s.items() if k not in ("symbol","file")})
@@ -99,6 +102,7 @@ def fit_region(root,docs,region,date,market_bars,history):
     if us:
         results["next-us"]["companies"]=docs["next-us"]["companies"]
     else:
+        results["windows"]=dict(asOf=date,closes=windows)
         results["forecasts"]=five_session(train,latest,directory,date)
         for key in ("listings","index"):
             docs[key]["asOf"]=date

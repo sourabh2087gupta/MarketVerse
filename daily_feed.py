@@ -17,6 +17,8 @@ class DailyFeed:
     def __init__(self, folder):
         self.folder=folder
         self.lock=threading.Lock()
+        self.ready=threading.Event()
+        self.running=False
         self.until=0
         self.info={}
         self.archive=None
@@ -25,9 +27,10 @@ class DailyFeed:
 
     def check(self,startup=False):
         with self.lock:
-            if time.monotonic()<self.until:
+            if self.running or time.monotonic()<self.until:
                 return
-            self.until=time.monotonic()+180
+            self.running=True
+            self.until=time.monotonic()+60
         if startup:
             self.refresh()
         else:
@@ -65,7 +68,9 @@ class DailyFeed:
                         self.archive.close()
                         self.file.close()
                     self.archive,self.file=archive,target
-            self.info=info
+                    self.info=info
+            else:
+                self.info=info
             print("Daily records loaded",info["india"],info["us"],flush=True,file=sys.stderr)
             self.failed=False
         except Exception as exc:
@@ -73,7 +78,13 @@ class DailyFeed:
             self.until=time.monotonic()+45
             print("Daily feed unavailable. Retrying.",type(exc).__name__,file=sys.stderr,flush=True)
 
+        finally:
+            with self.lock:
+                self.running=False
+                self.ready.set()
+
     def read(self,name):
+        self.ready.wait(10)
         with self.lock:
             if not self.archive:
                 return None

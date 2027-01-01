@@ -1,4 +1,5 @@
 """Incremental weekday update for the hosted app. Run from the main checkout."""
+import gzip
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -22,8 +23,8 @@ def prices(ticker):
 
 
 def cutoff(now,region):
-    # Both files must also be final. Wait until 16:00 IST and 22:00 UTC, respectively.
-    lag=timedelta(hours=10,minutes=30) if region=="India" else timedelta(hours=22)
+    # Both files must also be final. Check from 15:30 IST and 22:00 UTC, respectively.
+    lag=timedelta(hours=10) if region=="India" else timedelta(hours=22)
     return (now.astimezone(timezone.utc)-lag).date().isoformat()
 
 
@@ -102,6 +103,21 @@ def refresh(root,now):
         for name,obj in results.items():
             save(output/"latest"/(name+".json.gz"),obj)
         status[region]=dates[-1]
+    # Bootstrap old deployments once. Subsequent fits export the same window.
+    windows=output/"latest/windows.json.gz"
+    if not windows.exists():
+        directory={s["symbol"]:s["file"] for s in stocks(docs,"india") if s.get("file")}
+        recent=prior("india")[-199:]
+        closes={}
+        for path in sorted((root/"seed").glob("india-*.gz")):
+            with gzip.open(path) as stream:
+                for line in stream:
+                    symbol,_,bars=json.loads(line)
+                    key=directory[symbol]
+                    tail=[b[4] for b in bars[-199:]]
+                    tail.extend(batch[key][4] for batch in recent if key in batch)
+                    closes[key]=tail[-199:]
+        save(windows,dict(asOf=status["india"],closes=closes))
     for region in ("india","us"):
         publish(root,docs,markets,region,status[region])
     # An unchanged poll should not redeploy the static site or reload installed apps.
