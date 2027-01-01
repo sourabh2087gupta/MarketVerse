@@ -6,7 +6,8 @@ import time
 from datetime import date, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 
-from pipeline.benchmarks import download
+from pipeline.benchmarks import MARKETS, download
+from pipeline.averages import moving_averages
 from pipeline.cloud_tracker import eligible_snapshot, pair, INDICES
 from pipeline.exchange import IST, get_reports, exchange_bars
 
@@ -21,7 +22,7 @@ def closing_report(feed, prior, today):
         raise ValueError("Incomplete benchmark calendar")
     directory = [s for name in ("index.json", "listings.json")
                  for s in json.loads(feed.read(name))["stocks"]]
-    days = [date.fromisoformat(d) for d in dates if d > prior]
+    days = [date.fromisoformat(r[0]) for r in reference if prior < r[0] <= latest]
     if get_reports(days):
         raise ValueError("Waiting for both trade reports")
     daily = [exchange_bars(directory, d) for d in days]
@@ -37,6 +38,11 @@ def closing_report(feed, prior, today):
 
     forecast = saved("india")
     scores = forecast.get("rows", {})
+    # Publish verified OHLCV and recomputed averages while the daily job trains.
+    windows = json.loads(feed.read("saved/windows") or "{}")
+    tails = windows.get("closes", {}) if windows.get("asOf") == prior else {}
+    updates = {}
+    averages = {}
     rows = {}
     for s in directory:
         symbol = s["symbol"]
@@ -44,19 +50,27 @@ def closing_report(feed, prior, today):
         def prices(bars):
             bar = bars.get(key)
             return [bar[1],bar[4]] if bar else None
-        before = last["rows"].get(symbol,[None,None])[1] if previous == prior else prices(daily[0])
+        added = [batch[key] for batch in daily if key in batch]
+        if added:
+            updates[key] = added
+            if added[-1][0] == latest and key in tails:
+                averages[key] = moving_averages(tails[key]+[b[4] for b in added])
+        before = last["rows"].get(symbol,[None,None])[1] if previous == prior else prices(daily[-2])
         rows[symbol] = [before, prices(daily[-1]), scores.get(symbol)]
 
     def benchmark(ticker):
         try:
-            return pair(reference if ticker == "^NSEI" else download(ticker)["bars"], dates)
+            return reference if ticker == "^NSEI" else download(ticker)["bars"]
         except (OSError, KeyError, TypeError, ValueError, IndexError):
-            return [None,None]
+            return []
 
-    keys = INDICES["india"]
-    with ThreadPoolExecutor(2) as pool:
-        indices = dict(zip(keys, pool.map(benchmark, keys)))
-    return dict(prior=previous,latest=latest,rows=rows,indices=indices,radar=saved("radar/india"),
+    keys = [symbol for symbol, market in MARKETS.items() if market[1] == "India"]
+    with ThreadPoolExecutor(4) as pool:
+        series = dict(zip(keys, pool.map(benchmark, keys)))
+    indices = {k: pair(series[k], dates) for k in INDICES["india"]}
+    benchmarks = {k:[r for r in bars if prior < r[0] <= latest] for k,bars in series.items()}
+    return dict(prior=previous,latest=latest,rows=rows,indices=indices,
+                updates=updates,averages=averages,benchmarks=benchmarks,radar=saved("radar/india"),
                 recordedAt=forecast.get("recordedAt"),version=forecast.get("version"),backup=True)
 
 
@@ -71,7 +85,7 @@ class ClosingCheck:
 
     def check(self):
         now = datetime.now(IST)
-        today = (now - timedelta(hours=16)).date().isoformat()
+        today = (now - timedelta(hours=15, minutes=30)).date().isoformat()
         prior = self.feed.info.get("india")
         with self.lock:
             if not prior:
@@ -96,5 +110,5 @@ class ClosingCheck:
             print("Closing check pending", type(exc).__name__, flush=True)
         finally:
             with self.lock:
-                self.until = time.monotonic()+180
+                self.until = time.monotonic()+60
                 self.running = False

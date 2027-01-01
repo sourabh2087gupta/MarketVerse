@@ -17,8 +17,8 @@ def create_app():
     app=Flask(__name__,static_folder=None)
     version=hashlib.sha256((serve.DIST/"index.html").read_bytes()).hexdigest()[:12]
     daily=DailyFeed(serve.DATA)
-    # Finish the first manifest check before serving a mix of old and new pages.
-    daily.check(startup=True)
+    # The shell and health endpoint must be ready during the initial feed download.
+    daily.check()
     closes=ClosingCheck(daily)
 
     def revision(info):
@@ -53,7 +53,7 @@ def create_app():
         daily.check()
         overlay=closes.check()
         info=daily.info
-        return dict(version=revision(info),indiaClose=overlay[0] if overlay else info.get("india"),intraday=True,statements=True,
+        return dict(version=revision(info),shell=version,indiaClose=overlay[0] if overlay else info.get("india"),intraday=True,statements=True,
                     snapshot=not info,daily=info,feedFailed=daily.failed)
 
     @app.get("/api/closing-report")
@@ -87,6 +87,7 @@ def create_app():
     def data(name):
         if not name.endswith(".json") or name in {"report.json","exchange-report.json"}:
             abort(404)
+        daily.check()
         body=daily.read(name)
         response=(app.response_class(gzip.compress(body,compresslevel=2),mimetype="application/json")
                   if body else send_from_directory(serve.DATA,name+".gz",mimetype="application/json"))
@@ -98,6 +99,7 @@ def create_app():
     def static_file(name="index.html"):
         if name=="index.html":
             tag='<meta name="marketverse-release" content="'+revision(daily.info)+'">'
+            tag+='<meta name="marketverse-shell" content="'+version+'">'
             return (serve.DIST/name).read_text(encoding="utf-8").replace("</head>",tag+"</head>")
         if not (name in {"index.html","land.json","manifest.webmanifest","sw.js","offline.html",
                          "app-180.png","app-192.png","app-512.png","app-maskable.png"} or name.endswith(".svg") or
