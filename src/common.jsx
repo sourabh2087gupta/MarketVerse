@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, useMemo } from "react"
+import {applyHistory} from "./rollover"
 import {dataPath} from "./endpoints"
 
 export const CloseReport=createContext(null)
@@ -10,6 +11,21 @@ export const tone=n=>n<0?"red":"green"
 export const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches
 export const webgl=()=>{try{return Boolean(document.createElement("canvas").getContext("webgl2"))}catch{return false}}
 const cache=new Map()
+const observers=new Set()
+let revision=0, retry
+const subscribe=fn=>{observers.add(fn);return ()=>observers.delete(fn)}
+const snapshot=()=>revision
+export const useRevision=()=>useSyncExternalStore(subscribe,snapshot)
+export function refreshData(){
+  clearTimeout(retry)
+  retry=null
+  cache.clear()
+  revision++
+  observers.forEach(fn=>fn())
+}
+function retrySaved(){
+  if(!retry&&navigator.onLine)retry=setTimeout(refreshData,15000)
+}
 async function readMarketData(file,refresh=false){
   for(let attempt=0;attempt<3;attempt++){
     const ctrl=new AbortController()
@@ -20,6 +36,7 @@ async function readMarketData(file,refresh=false){
         const data=await res.json()
         if(file==="index.json"&&(!data?.stocks?.length||!Array.isArray(data.world)))throw Error(file)
         if(file==="listings.json"&&!Array.isArray(data?.stocks))throw Error(file)
+        if(res.headers.get("X-MarketVerse-Saved"))retrySaved()
         return data
       }
       if(res.status<500&&res.status!==429)break
@@ -30,30 +47,32 @@ async function readMarketData(file,refresh=false){
   throw Error(file)
 }
 export function load(file){
-  if(!cache.has(file))cache.set(file,readMarketData(file).then(data=>{
+  const generation=revision
+  if(!cache.has(file))cache.set(file,readMarketData(file,revision>0&&navigator.onLine).then(data=>{
       if(/^(BSE|SME)-/.test(file)&&data.bars&&data.featureVersion!==2)
         return {...data,forecasts:[],archive:{},pending:true}
       return data
-  }).catch(e=>{cache.delete(file);throw e}))
+  }).catch(e=>{if(generation===revision){cache.delete(file);retrySaved()}throw e}))
   return cache.get(file)
 }
 const dataDate=d=>d.bars?.at(-1)?.[0]||d.asOf||d.latest
 export function useData(file,minimumDate){
   const [state,set]=useState({})
   const overlay=useContext(CloseReport)
+  const generation=useRevision()
   useEffect(()=>{
     if(!file)return
     let live=true
     load(file).then(async data=>{
-      if(live&&minimumDate&&dataDate(data)<minimumDate){
+      if(live&&generation===revision&&minimumDate&&dataDate(data)<minimumDate&&navigator.onLine){
         const fresh=await readMarketData(file,true).catch(()=>null)
-        if(live&&fresh&&dataDate(fresh)>=minimumDate){
+        if(live&&generation===revision&&fresh&&dataDate(fresh)>=minimumDate){
           data=fresh
           cache.set(file,Promise.resolve(fresh))
-        }
+        }else if(live&&generation===revision&&minimumDate!==overlay?.latest&&file.match(/^(index|listings|next-|tracker-|radar-)/))retrySaved()
       }
-      if(live)set(previous=>previous.file===file&&previous.data&&dataDate(previous.data)>dataDate(data)?previous:{file,data})
-    }).catch(()=>live&&set({file,error:true}))
+      if(live&&generation===revision)set(previous=>previous.file===file&&previous.data&&dataDate(previous.data)>dataDate(data)?previous:{file,data})
+    }).catch(()=>live&&generation===revision&&set(prev=>prev.file===file&&prev.data?prev:{file,error:true}))
     if(!/^(tracker|next|radar)-(india|us)\.json$/.test(file))return ()=>{live=false}
     // Recheck the report even when a suspended PWA missed the release change.
     let checking=false
@@ -62,7 +81,7 @@ export function useData(file,minimumDate){
       checking=true
       try{
         const fresh=await readMarketData(file,true)
-        if(!live||!fresh.rows||!dataDate(fresh)||(file.startsWith("tracker-")&&!(fresh.prior<fresh.latest)))return
+        if(!live||generation!==revision||!fresh.rows||!dataDate(fresh)||(file.startsWith("tracker-")&&!(fresh.prior<fresh.latest)))return
         const old=await cache.get(file)?.catch(()=>null)
         if(!live||old&&dataDate(old)>dataDate(fresh))return
         if(old&&dataDate(old)===dataDate(fresh)){
@@ -85,11 +104,12 @@ export function useData(file,minimumDate){
       window.removeEventListener("online",sync)
       window.removeEventListener("pageshow",sync)
     }
-  },[file,minimumDate])
+  },[file,minimumDate,generation,overlay?.latest])
   const current=state.file===file?state:{}
+  const merged=useMemo(()=>applyHistory(file,current.data,overlay),[file,current.data,overlay])
   if(file==="tracker-india.json"&&overlay&&(!current.data||overlay.latest>current.data.latest))
     return {file,data:overlay}
-  return current
+  return merged===current.data?current:{...current,data:merged}
 }
 export {default as Logo} from "./Brand"
 export function Spark({stock:s}){

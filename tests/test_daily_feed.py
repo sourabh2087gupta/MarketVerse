@@ -30,6 +30,17 @@ class DailyUpdateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 nse_daily(datetime(2026,12,28).date())
 
+    def test_official_nse_mirror_when_primary_is_missing(self):
+        from pipeline.exchange import fetch_report,report_path
+        day=datetime(2026,12,31).date()
+        body=b"SYMBOL, SERIES, DATE1\n"+b"ABC, EQ, 31-Dec-2026\n"*1600
+        with tempfile.TemporaryDirectory() as tmp, patch("pipeline.exchange.HISTORY",Path(tmp)), \
+             patch("pipeline.exchange.request",side_effect=[b"missing",b"unavailable",body]) as get:
+            self.assertTrue(fetch_report(("NSE",day)))
+            self.assertIn("https://archives.nseindia.com/",get.call_args.args[0])
+            self.assertEqual(gzip.decompress(report_path("NSE",day).read_bytes()),body)
+            self.assertFalse(report_path("NSE",datetime(2027,1,1).date()).exists())
+
     def test_session_boundaries(self):
         utc=datetime(2026,12,28,9,59,tzinfo=timezone.utc)
         self.assertEqual(cutoff(utc,"India"),"2026-12-27")

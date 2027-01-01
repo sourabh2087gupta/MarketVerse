@@ -42,9 +42,9 @@ def report_path(exchange, day):
     return HISTORY/f"{exchange}-{day}.csv.gz"
 
 
-def nse_daily(day):
+def nse_daily(day,host="nsearchives.nseindia.com"):
     """Normalize the NSE capital-market bhavcopy when the delivery report is late."""
-    url=f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
+    url=f"https://{host}/content/cm/BhavCopy_NSE_CM_0_0_0_{day:%Y%m%d}_F_0000.csv.zip"
     with zipfile.ZipFile(io.BytesIO(request(url))) as archive:
         files=archive.infolist()
         if len(files)!=1 or files[0].file_size>16_000_000:
@@ -75,23 +75,24 @@ def fetch_report(args):
         url=f"https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{day:%d%m%Y}.csv"
         stamp=day.strftime("%d-%b-%Y")
         header=b"SYMBOL,"
-    try:
-        raw=request(url).lstrip(b"\xef\xbb\xbf")
-        if raw.startswith(header) and stamp.lower().encode() in raw[:1500].lower() and raw.count(b"\n")>1000:
-            save(path,gzip.compress(raw,compresslevel=2))
-            return True
-    except requests.RequestException as exc:
-        if exc.response is not None and exc.response.status_code==429:
-            time.sleep(30)
-            return False
+    # An archive can lag or time out even when the other official copy is ready.
+    sources=[lambda: request(url)]
     if exchange=="NSE":
+        sources.extend([lambda: nse_daily(day),
+                        lambda: request(url.replace("nsearchives.", "archives.")),
+                        lambda: nse_daily(day,"archives.nseindia.com")])
+    for source in sources:
         try:
-            raw=nse_daily(day)
-            if raw.count(b"\n")>1500:
+            raw=source().lstrip(b"\xef\xbb\xbf")
+            if (raw.startswith(header) and stamp.lower().encode() in raw[:1500].lower()
+                    and raw.count(b"\n")>1500):
                 save(path,gzip.compress(raw,compresslevel=2))
                 return True
-        except (requests.RequestException,zipfile.BadZipFile,KeyError,csv.Error,ValueError):
-            pass
+        except requests.RequestException as exc:
+            if exc.response is not None and exc.response.status_code==429:
+                return False
+        except (zipfile.BadZipFile,KeyError,csv.Error,ValueError):
+            continue
     return False
 
 
@@ -127,6 +128,8 @@ def exchange_bars(directory,day):
                     result[name]=[day.isoformat(),o,h,l,c,int(v)]
         print(day,exchange,len(result)-start)
         if len(result)-start<1500:
+            # Do not keep serving an incomplete download from the local cache.
+            report_path(exchange,day).unlink(missing_ok=True)
             raise ValueError("Incomplete "+exchange+" file")
     return result
 

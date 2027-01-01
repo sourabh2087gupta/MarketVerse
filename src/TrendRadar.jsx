@@ -87,20 +87,20 @@ export default function TrendRadar({data,open,intraday}){
       <button className={tracking?"chosen":""} aria-pressed={tracking} onClick={()=>{track(true);search("")}}>Forecast Tracker</button>
     </div>
     {tracking?(us&&!sample?<p>{sampleError?"US prices unavailable.":"Loading US prices…"}</p>:<RadarResults matches={matches} date={date} key={region} {...{region,stocks,open}}/>):<>
-    {!us&&close?.latest>date&&<p role="status">The {day(close.latest)} close is in Forecast Tracker. Updating the screen and predictions. The list below is from {day(date)}.</p>}
+    {!us&&close?.latest===date&&<p role="status">Verified close · {day(date)}. Predictions are updating.</p>}
     <div className="subhead rankfilters">
       <strong className="stack-rule">Close &gt; SMA 10 &gt; 20 &gt; 50 &gt; 200</strong>
       <label><Search size={16}/><input type="search" aria-label="Search Trend Radar" placeholder="Search name or ticker" value={query} onChange={e=>{search(e.target.value);more(size)}}/></label>
     </div>
     {us&&!sample?<p role="status">{sampleError?"US prices are unavailable.":"Loading US prices…"}</p>:!stocks.some(s=>s.sma)?
-      <p role="status">This snapshot has no moving averages. Refresh the market data to calculate them.</p>:<>
+      <p role="status">Waiting for verified moving averages. This screen updates automatically.</p>:<>
       {selected&&<Preview intraday={intraday} stock={selected} unit={unit} close={()=>preview(null)}/>}
       <section>
         <div className="subhead"><h3>Matching shares <span className="green">{fmt(matches.length,0)}</span></h3>
           <small>{fmt(eligible,0)} eligible listings · {day(date)}</small></div>
         <p>Prediction is the estimated probability of a higher close next session. Gap measures the close above the nearest average. A dash means there is no current prediction.</p>
         <div className="mobile-sort">{sorting}</div>
-        {(!model||model.asOf!==date)&&<p role="status">{!model&&!error?"Loading estimates…":"No estimates for this closing date."}</p>}
+        {(!model||model.asOf!==date)&&<p role="status">{!model&&!error?"Loading estimates…":"Waiting for estimates for this close."}</p>}
         {matches.length?<div className="scroll"><table aria-label="Shares above all four averages">
           <thead><tr><th>Share</th><th>Close ({unit})</th>{averages.map(a=><th key={a.days} style={{"--ink":a.color,color:a.color}}>{a.days} SMA</th>)}<th>Gap</th><th aria-sort={descending?"descending":"ascending"}>{sorting}</th></tr></thead>
           <tbody>{matches.slice(0,limit).map(group=><Match key={group.id} {...group} choose={symbol=>switchVenue(group.id,symbol)} open={open} preview={preview}/>)}</tbody>

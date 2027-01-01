@@ -19,7 +19,8 @@ export default function Ranking({stocks,open,enabled,initialRegion="india",daily
   const directory=useMemo(()=>new Map(stocks.map(s=>[s.symbol,s])),[stocks])
   const us=region==="us"
   const close=useContext(CloseReport)
-  const pending=!us&&close&&close.latest>data?.asOf
+  const latest=(!us&&close?.latest)||daily?.[region]
+  const pending=latest&&((!us&&close&&!data)||data?.asOf<latest)
   function reset(){pick("All");hide(false);search("");choose("");restrict("");order("size");go(0)}
   const q=query.toUpperCase().trim()
   const candidates=useMemo(()=>orderRows(data?.rows.map(([symbol,p])=>{
@@ -45,8 +46,8 @@ export default function Ranking({stocks,open,enabled,initialRegion="india",daily
     </div>
 
     {pending?<section className="forecast-overview" role="status">
-      <div><small>NSE and BSE · Latest close</small><h2>{day(close.latest)}</h2>
-        <p>Prior close {day(close.prior)}</p></div>
+      <div><small>{us?"US sample":"NSE and BSE"} · Latest close</small><h2>{day(latest)}</h2>
+        {!us&&close&&<p>Prior close {day(close.prior)}</p>}</div>
       <div><h3>Updating next-session estimates</h3><p>The closing files are verified. New forecasts will appear here automatically.</p>
       <a className="link" href="#tracker">Check the completed forecasts →</a></div>
     </section>:error?<p>Next-session results are unavailable. Five-day results are still available on each Indian share page.</p>:!data?<p>Loading estimates…</p>:<>

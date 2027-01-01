@@ -7,7 +7,8 @@ export function useQuote(symbol,enabled){
 
 export default function Quote({quote:q,enabled=true,bars=[],unit="₹",children}){
   const last=bars.at(-1)
-  const current=q?.price&&(!last||q.sessionDate>=last[0]||(!q.sessionDate&&q.asOf.slice(0,10)>=last[0]))
+  const verified=last&&q?.sessionDate===last[0]&&q.sessionOpen===false
+  const current=!verified&&q?.price&&(!last||q.sessionDate>=last[0]||(!q.sessionDate&&q.asOf.slice(0,10)>=last[0]))
   const price=current?q.price:last?.[4]
   const previous=current?q.previousClose:bars.at(-2)?.[4]
   const change=previous>0?100*(price/previous-1):null
@@ -20,7 +21,7 @@ export default function Quote({quote:q,enabled=true,bars=[],unit="₹",children}
       {children}
     </div>
     {enabled?<div className="latestQuote">
-      {current?<><span><strong className={q.sessionOpen&&!q.stale?"open":"closed"}>{q.stale?"Last received":marketState(q)}</strong> · {when} IST</span>
+      {verified?<span><strong>Market closed</strong> · Verified close {day(last[0])}</span>:current?<><span><strong className={q.sessionOpen&&!q.stale?"open":"closed"}>{q.stale?"Last received":marketState(q)}</strong> · {when} IST</span>
         {previous>0&&<span>Previous close {unit}{fmt(previous)}</span>}
         {q.low!=null&&q.high!=null&&<span>Day low {unit}{fmt(q.low)} · Day high {unit}{fmt(q.high)}</span>}
         <small>Yahoo Finance · {q.stale?"Refresh failed · Retrying": "Checks every 15 seconds"} · May be delayed</small>

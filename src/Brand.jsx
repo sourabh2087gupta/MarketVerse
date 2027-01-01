@@ -10,7 +10,7 @@ const choices=[
   ["Prism","mv-prism"]
 ]
 const storageKey="marketverse.logo"
-const icon=key=>"./"+key+".svg"
+const icon=key=>__MV_LOGOS__[key]||__MV_LOGOS__.marketverse
 let sessionLogo
 function savedLogo(){
   if(sessionLogo)return sessionLogo

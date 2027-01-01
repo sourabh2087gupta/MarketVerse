@@ -23,9 +23,17 @@ try{
     let attempts=0
     await boot.route("**/data/index.json",route=>++attempts===1?
       route.fulfill({status:200,contentType:"text/html",body:"<h1>Waking service</h1>"}):route.continue())
+    await boot.route("**/*.svg",route=>route.abort())
     await boot.goto(url+"#dashboard",{waitUntil:"domcontentloaded"})
     await boot.waitForSelector(".chart canvas",{timeout:30000})
     expect(attempts).toBe(2)
+    await expect(boot.locator(".brand img")).toHaveJSProperty("complete",true)
+    expect(await boot.locator(".brand img").evaluate(img=>img.naturalWidth)).toBeGreaterThan(0)
+    await boot.getByRole("button",{name:"Choose logo"}).click()
+    await boot.getByText("Prism",{exact:true}).click()
+    await boot.getByRole("button",{name:"Save logo"}).click()
+    await expect(boot.locator(".brand img")).toHaveAttribute("src",/^data:image/)
+    console.log("Logo and picker work with all SVG downloads blocked")
     console.log("Recovered from host waiting page during startup")
     // Simulate a new published close while the installed view is still open.
     let latest=false
@@ -45,13 +53,24 @@ try{
     const tomorrow=new Date(Date.parse(india)+86400000).toISOString().slice(0,10)
     await boot.route("**/api/status",r=>r.fulfill({json:{daily:{india},indiaClose:tomorrow}}))
     await boot.route("**/api/closing-report",r=>r.fulfill({json:{
-      backup:true,prior:india,latest:tomorrow,indices:{},rows:{RELIANCE:[[1,2],[3,4],[.6,.3]]}
+      backup:true,prior:india,latest:tomorrow,indices:{},updates:{"RELIANCE.json":[[tomorrow,1300,1350,1280,1333,700]]},averages:{"RELIANCE.json":[1300,1250,1200,1100]},rows:{RELIANCE:[[1,2],[1300,1333],[.6,.3]]}
     }}))
     await boot.evaluate(()=>window.dispatchEvent(new Event("online")))
     await expect(boot.locator(".tr-period")).toContainText("closing files verified")
     await boot.goto(url+"#next")
     await expect(boot.locator(".forecast-overview")).toContainText("Updating next-session estimates")
-    console.log("Verified independent close update while model training is pending")
+    const formatted=new Date(tomorrow+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})
+    await boot.goto(url+"#dashboard")
+    await expect(boot.locator(".sessions tbody tr").first()).toContainText(formatted)
+    await expect(boot.locator(".sessions tbody tr").first()).toContainText("1,333.00")
+    await boot.goto(url+"#map")
+    await expect(boot.locator("main")).toContainText(formatted)
+    await boot.goto(url+"#watchlist")
+    await expect(boot.locator(".watch-grid")).toContainText(formatted)
+    await boot.goto(url+"#trends")
+    await expect(boot.locator(".radar")).toContainText(formatted)
+    await expect(boot.locator(".radar tbody")).toContainText("RELIANCE")
+    console.log("Verified independent close update across tabs while training is pending")
     await boot.close()
   }
   for(const [width,height,device] of [[390,844,"iPhone"],[360,800,"Android"],[1366,820,"Laptop"],[320,640,"Android"],[844,390,"iPhone"]]){
@@ -233,6 +252,7 @@ try{
       await page.context().setOffline(false)
       await page.waitForSelector(".watch-grid",{timeout:35000})
       await expect(saved).toContainText("RELIANCE")
+      expect(await page.locator(".brand img").evaluate(img=>img.naturalWidth)).toBeGreaterThan(0)
       console.log("Reconnected automatically with saved watchlist")
     }
     await page.close()

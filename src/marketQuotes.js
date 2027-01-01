@@ -89,6 +89,8 @@ export function clockTime(q){
   return new Date(q.asOf).toLocaleTimeString("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST"
 }
 export function marked(s,q){
+  if(s.date&&q?.sessionOpen===false&&q.sessionDate===s.date&&s.price>0)
+    return {...s,stamp:"Closed · "+day(s.date)}
   const previous=q?.previousClose||(q?.sessionDate>s.date?s.price:null)
   if(!q?.price||!previous||!q.sessionDate||q.sessionDate<s.date)return {...s,stamp:"Saved · "+day(s.date)}
   const spark=q.spark?.length>1?q.spark:s.spark

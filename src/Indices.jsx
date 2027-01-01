@@ -33,7 +33,7 @@ export function MarketDetail({market,intraday,compare}){
   const panel=useRef(null)
   const quotes=useQuotes([market.symbol],intraday,15000,true)
   const latest=marked(market,quotes[market.symbol])
-  const {data,error}=useData(market.file)
+  const {data,error}=useData(market.file,market.date)
   useEffect(()=>{
     const sync=()=>toggle(document.fullscreenElement===panel.current)
     const escape=e=>{if(e.key==="Escape")toggle(false)}

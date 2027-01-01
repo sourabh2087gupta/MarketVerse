@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(sys.argv[1]).resolve()))
 import hosted
 
 client=hosted.create_app().test_client()
-for path in ["/health","/","/data/index.json","/data/listings.json","/api/status","/manifest.webmanifest","/sw.js","/app-180.png","/app-192.png","/app-512.png","/app-maskable.png","/offline.html"]:
+for path in ["/health","/marketverse.svg","/mv-meridian.svg","/mv-candles.svg","/mv-prism.svg","/","/data/index.json","/data/listings.json","/api/status","/manifest.webmanifest","/sw.js","/app-180.png","/app-192.png","/app-512.png","/app-maskable.png","/offline.html"]:
     response=client.get(path)
     assert response.status_code==200 and "WWW-Authenticate" not in response.headers,path
 for path in ["/data/report.json","/data/exchange-report.json","/hosted.py","/data/","/assets/../hosted.py"]:

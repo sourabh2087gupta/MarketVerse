@@ -5,7 +5,8 @@ import Quote,{useQuote} from "./Quote"
 import {ShareForecast} from "./Forecast.jsx"
 import {useState,useEffect,useContext} from "react"
 import {ChevronDown,Plus,X,ArrowUpRight,ArrowDownRight} from "lucide-react"
-import {CloseReport,fmt,day,load,useData,ErrorBox,Disclaimer} from "./common"
+import {applyHistory} from "./rollover"
+import {CloseReport,useRevision,fmt,day,load,useData,ErrorBox,Disclaimer} from "./common"
 import {Chart,Ranges,colors} from "./Charts"
 
 function Meter({row}){
@@ -84,12 +85,13 @@ export function Share({stock:s,choose,status,watch,compare,picker}){
   </>
 }
 export function Compare({group,add,remove,replace,intraday}){
+  const close=useContext(CloseReport),revision=useRevision()
   const [range,set]=useState("1Y"),[data,update]=useState(),[error,fail]=useState(false)
   useEffect(()=>{
     let live=true;update(null);fail(false)
-    Promise.all(group.map(async s=>({...await load(s.file),symbol:s.symbol}))).then(d=>{if(live)update(d)},()=>{if(live)fail(true)})
+    Promise.all(group.map(async s=>({...applyHistory(s.file,await load(s.file),close),symbol:s.symbol}))).then(d=>{if(live)update(d)},()=>{if(live)fail(true)})
     return ()=>{live=false}
-  },[group])
+  },[group,close,revision])
   return <><h1>Compare shares</h1><p>Compare shares and indices over the same period. BSE and SME share prices are unadjusted.</p>
     <section><div className="subhead"><div className="controls">
       {group.map((s,i)=><button key={s.symbol} style={{color:colors[i]}} className="btn" title={(group.length===2?"Replace ":"Remove ")+s.symbol} onClick={()=>group.length===2?replace(i):remove(s)}>{s.symbol}{group.length>2?<X size={14}/>:<ChevronDown size={14}/>}</button>)}
