@@ -27,7 +27,9 @@ def build(root):
     with ZipFile(archive,"w",compression=ZIP_DEFLATED) as z:
         for path in sorted((output/"latest").glob("*.json.gz")):
             raw=gzip.decompress(path.read_bytes())
-            if path.name=="forecasts.json.gz":
+            if path.name=="windows.json.gz":
+                z.writestr("saved/windows",raw)
+            elif path.name=="forecasts.json.gz":
                 forecasts=json.loads(raw)
             else:
                 z.writestr(path.stem,raw)
@@ -62,8 +64,10 @@ def build(root):
         html=(web/"index.html").read_text(encoding="utf-8")
         version=hashlib.sha256(html.encode()+sha.encode()).hexdigest()[:20]
         tag=f'<meta name="marketverse-release" content="{version}">'
+        shell=hashlib.sha256(html.encode()).hexdigest()[:12]
+        tag+=f'<meta name="marketverse-shell" content="{shell}">'
         (site/"index.html").write_text(html.replace("</head>",tag+"</head>"),encoding="utf-8")
-        (site/"release.json").write_text(json.dumps(dict(version=version,daily=status)))
+        (site/"release.json").write_text(json.dumps(dict(version=version,shell=shell,daily=status)))
 
 
 if __name__=="__main__":
